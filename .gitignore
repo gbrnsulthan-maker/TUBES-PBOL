@@ -1,5 +1,12 @@
+<<<<<<< HEAD
 out/
 *.class
 *.log
 .DS_Store
 uploads/fields/
+=======
+SportFieldBooking/out/
+*.class
+SportFieldBooking/out/
+*.class
+>>>>>>> 288f12e26162314288584c6c99c3efe8cfd3e640
