@@ -1,274 +1,103 @@
 package com.sportfield.ui.components;
 
 import com.sportfield.ui.Theme;
-
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
+/** Navigasi teks dengan kelompok akun sederhana. */
 public class Sidebar extends JPanel {
-
-    private final List<NavItem> items = new ArrayList<>();
-    private int selectedIndex = 0;
+    private final List<JButton> items = new ArrayList<>();
 
     public Sidebar() {
+        super(new BorderLayout());
         setPreferredSize(new Dimension(Theme.SIDEBAR_WIDTH, 0));
         setBackground(Theme.BG_SIDEBAR);
-        setLayout(new BorderLayout());
-        setOpaque(false);
     }
 
-    public void build(String role, String userName, java.util.function.IntConsumer onNavigate, Runnable onLogout) {
+    public void build(String role, String userName,
+            java.util.function.IntConsumer onNavigate, Runnable onLogout) {
         removeAll();
-
-        JPanel topPanel = new JPanel();
-        topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS));
-        topPanel.setOpaque(false);
-        topPanel.setBorder(new EmptyBorder(20, 0, 0, 0));
-
-        JPanel logoPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 12));
-        logoPanel.setOpaque(false);
-        logoPanel.setMaximumSize(new Dimension(Theme.SIDEBAR_WIDTH, 56));
-
-        JLabel logoIcon = new JLabel("⚽");
-        logoIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 28));
-
-        JLabel logoText = new JLabel("SportField");
-        logoText.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        logoText.setForeground(Theme.PRIMARY);
-
-        logoPanel.add(logoIcon);
-        logoPanel.add(logoText);
-        topPanel.add(logoPanel);
-        topPanel.add(Box.createVerticalStrut(12));
-
-        JPanel searchPanel = new JPanel(new BorderLayout());
-        searchPanel.setOpaque(false);
-        searchPanel.setBorder(new EmptyBorder(0, 14, 0, 14));
-        searchPanel.setMaximumSize(new Dimension(Theme.SIDEBAR_WIDTH, 44));
-
-        JTextField searchField = new JTextField("  🔍  Cari menu...");
-        searchField.setFont(Theme.FONT_SMALL);
-        searchField.setForeground(Theme.TEXT_SECONDARY);
-        searchField.setBackground(Theme.GLASS_WHITE_30);
-        searchField.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(Theme.BORDER_GLASS, 1, true),
-            new EmptyBorder(8, 8, 8, 8)
-        ));
-        searchField.setEditable(false);
-        searchPanel.add(searchField);
-        topPanel.add(searchPanel);
-        topPanel.add(Box.createVerticalStrut(20));
-
-        JLabel menuLabel = new JLabel("   MENU UTAMA");
-        menuLabel.setFont(new Font("Segoe UI", Font.BOLD, 11));
-        menuLabel.setForeground(Theme.TEXT_SECONDARY);
-        menuLabel.setMaximumSize(new Dimension(Theme.SIDEBAR_WIDTH, 20));
-        topPanel.add(menuLabel);
-        topPanel.add(Box.createVerticalStrut(8));
-
         items.clear();
-        String[][] menuItems;
-        if (role.equals("ADMIN")) {
-            menuItems = new String[][] {
-                {"📊", "Dashboard"},
-                {"🏟", "Kelola Lapangan"},
-                {"📅", "Kelola Jadwal"},
-                {"📋", "Reservasi"},
-                {"📈", "Laporan"},
-            };
-        } else {
-            menuItems = new String[][] {
-                {"🏠", "Dashboard"},
-                {"🏟", "Lapangan"},
-                {"🔍", "Cari Jadwal"},
-                {"📝", "Reservasi Saya"},
-                {"📜", "Riwayat"},
-            };
-        }
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+        top.setBorder(new EmptyBorder(28, 20, 24, 20));
 
-        for (int i = 0; i < menuItems.length; i++) {
-            NavItem item = new NavItem(menuItems[i][0], menuItems[i][1]);
-            final int idx = i;
-            item.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseClicked(MouseEvent e) {
-                    setSelected(idx);
-                    onNavigate.accept(idx);
-                }
+        JLabel wordmark = new JLabel("SportField");
+        wordmark.setFont(new Font("Segoe UI", Font.PLAIN, 18));
+        wordmark.setForeground(Theme.TEXT_PRIMARY);
+        wordmark.setBorder(new EmptyBorder(0, 0, 32, 0));
+        wordmark.setAlignmentX(LEFT_ALIGNMENT);
+        top.add(wordmark);
+
+        String[] labels = "ADMIN".equals(role)
+                ? new String[]{"Dashboard", "Kelola Lapangan", "Kelola Jadwal", "Reservasi", "Laporan"}
+                : new String[]{"Dashboard", "Lapangan", "Cari Jadwal", "Riwayat", "Profil"};
+        for (int i = 0; i < labels.length; i++) {
+            JButton item = new JButton(labels[i]);
+            item.setFont(Theme.FONT_SIDEBAR);
+            item.setHorizontalAlignment(SwingConstants.LEFT);
+            item.setAlignmentX(LEFT_ALIGNMENT);
+            item.setBorder(new EmptyBorder(10, 12, 10, 12));
+            item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+            item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            int index = i;
+            item.addActionListener(e -> {
+                setSelected(index);
+                onNavigate.accept(index);
             });
             items.add(item);
-            topPanel.add(item);
+            top.add(item);
+            top.add(Box.createVerticalStrut(6));
         }
+        add(top, BorderLayout.NORTH);
 
-        add(topPanel, BorderLayout.NORTH);
-
-        JPanel bottomPanel = new JPanel();
-        bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
-        bottomPanel.setOpaque(false);
-        bottomPanel.setBorder(new EmptyBorder(0, 0, 12, 0));
-
-        JSeparator sep = new JSeparator();
-        sep.setForeground(Theme.BORDER_GLASS);
-        sep.setMaximumSize(new Dimension(Theme.SIDEBAR_WIDTH, 1));
-        bottomPanel.add(sep);
-        bottomPanel.add(Box.createVerticalStrut(12));
-
-        JPanel userPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 4));
-        userPanel.setOpaque(false);
-        userPanel.setMaximumSize(new Dimension(Theme.SIDEBAR_WIDTH, 52));
-
-        JLabel avatar = createAvatarLabel(userName);
-        userPanel.add(avatar);
-
-        JPanel userInfo = new JPanel();
-        userInfo.setLayout(new BoxLayout(userInfo, BoxLayout.Y_AXIS));
-        userInfo.setOpaque(false);
-
-        JLabel nameLabel = new JLabel(userName);
-        nameLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        nameLabel.setForeground(Theme.TEXT_PRIMARY);
-
-        JLabel roleLabel = new JLabel(role.equals("ADMIN") ? "Administrator" : "Pelanggan");
-        roleLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        JPanel account = new JPanel();
+        account.setLayout(new BoxLayout(account, BoxLayout.Y_AXIS));
+        account.setOpaque(false);
+        account.setBorder(new EmptyBorder(32, 20, 32, 20));
+        JLabel name = new JLabel(userName);
+        name.setFont(Theme.FONT_BODY);
+        name.setForeground(Theme.TEXT_PRIMARY);
+        name.setToolTipText(userName);
+        name.setAlignmentX(LEFT_ALIGNMENT);
+        name.setMaximumSize(new Dimension(Theme.SIDEBAR_WIDTH - 40, 20));
+        JLabel roleLabel = new JLabel("ADMIN".equals(role) ? "Administrator" : "Pelanggan");
+        roleLabel.setFont(Theme.FONT_SMALL);
         roleLabel.setForeground(Theme.TEXT_SECONDARY);
-
-        userInfo.add(nameLabel);
-        userInfo.add(roleLabel);
-        userPanel.add(userInfo);
-        bottomPanel.add(userPanel);
-        bottomPanel.add(Box.createVerticalStrut(8));
-
-        JPanel logoutPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 8));
-        logoutPanel.setOpaque(false);
-        logoutPanel.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        logoutPanel.setMaximumSize(new Dimension(Theme.SIDEBAR_WIDTH, 40));
-
-        JLabel logoutIcon = new JLabel("🚪");
-        logoutIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 14));
-        JLabel logoutLabel = new JLabel("Keluar");
-        logoutLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        logoutLabel.setForeground(Theme.DANGER);
-
-        logoutPanel.add(logoutIcon);
-        logoutPanel.add(logoutLabel);
-
-        logoutPanel.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (onLogout != null) onLogout.run();
-            }
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                logoutPanel.setOpaque(true);
-                logoutPanel.setBackground(new Color(254, 226, 226));
-                logoutPanel.repaint();
-            }
-            @Override
-            public void mouseExited(MouseEvent e) {
-                logoutPanel.setOpaque(false);
-                logoutPanel.repaint();
-            }
-        });
-
-        bottomPanel.add(logoutPanel);
-        add(bottomPanel, BorderLayout.SOUTH);
-
+        roleLabel.setAlignmentX(LEFT_ALIGNMENT);
+        JButton logout = new JButton("Keluar");
+        logout.setFont(Theme.FONT_BODY);
+        logout.setForeground(Theme.PRIMARY);
+        logout.setContentAreaFilled(false);
+        logout.setBorder(new EmptyBorder(4, 0, 4, 0));
+        logout.setAlignmentX(LEFT_ALIGNMENT);
+        logout.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        logout.addActionListener(e -> { if (onLogout != null) onLogout.run(); });
+        account.add(name);
+        account.add(Box.createVerticalStrut(6));
+        account.add(roleLabel);
+        account.add(Box.createVerticalStrut(14));
+        account.add(logout);
+        add(account, BorderLayout.SOUTH);
         setSelected(0);
         revalidate();
         repaint();
     }
 
-    private JLabel createAvatarLabel(String name) {
-        String initial = name.isEmpty() ? "U" : name.substring(0, 1).toUpperCase();
-        JLabel avatar = new JLabel(initial, SwingConstants.CENTER) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(Theme.PRIMARY_LIGHT);
-                g2.fillOval(0, 0, getWidth(), getHeight());
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        avatar.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        avatar.setForeground(Theme.PRIMARY);
-        avatar.setPreferredSize(new Dimension(36, 36));
-        return avatar;
-    }
-
     public void setSelected(int index) {
-        this.selectedIndex = index;
         for (int i = 0; i < items.size(); i++) {
-            items.get(i).setActive(i == index);
-        }
-    }
-
-    // ── Inner class: NavItem ──
-    private static class NavItem extends JPanel {
-        private final JLabel textLabel;
-        private boolean active = false;
-
-        NavItem(String icon, String text) {
-            setLayout(new BorderLayout());
-            setOpaque(false);
-            setCursor(new Cursor(Cursor.HAND_CURSOR));
-            setMaximumSize(new Dimension(Theme.SIDEBAR_WIDTH, 44));
-            setBorder(new EmptyBorder(0, 10, 0, 10));
-
-            JPanel inner = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 9));
-            inner.setOpaque(false);
-
-            JLabel iconLabel = new JLabel(icon);
-            iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 15));
-
-            textLabel = new JLabel(text);
-            textLabel.setFont(Theme.FONT_SIDEBAR);
-            textLabel.setForeground(Theme.TEXT_SECONDARY);
-
-            inner.add(iconLabel);
-            inner.add(textLabel);
-            add(inner, BorderLayout.CENTER);
-
-            addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseEntered(MouseEvent e) {
-                    if (!active) {
-                        inner.setOpaque(true);
-                        inner.setBackground(Theme.BG_MAIN);
-                        inner.repaint();
-                    }
-                }
-                @Override
-                public void mouseExited(MouseEvent e) {
-                    if (!active) {
-                        inner.setOpaque(false);
-                        inner.repaint();
-                    }
-                }
-            });
-        }
-
-        void setActive(boolean active) {
-            this.active = active;
-            JPanel inner = (JPanel) getComponent(0);
-            if (active) {
-                inner.setOpaque(true);
-                inner.setBackground(Theme.PRIMARY_LIGHT);
-                textLabel.setForeground(Theme.PRIMARY);
-                textLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
-            } else {
-                inner.setOpaque(false);
-                textLabel.setForeground(Theme.TEXT_SECONDARY);
-                textLabel.setFont(Theme.FONT_SIDEBAR);
-            }
-            repaint();
+            JButton item = items.get(i);
+            boolean active = i == index;
+            Color background = active ? Theme.PRIMARY_LIGHT : Theme.BG_SIDEBAR;
+            item.setBackground(background);
+            item.setForeground(active ? Theme.PRIMARY : Theme.TEXT_SIDEBAR);
+            item.putClientProperty("FlatLaf.style",
+                    "arc: 16; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0;"
+                    + " hoverBackground: #E7EBE6; pressedBackground: #DFE6DF;");
         }
     }
 }
