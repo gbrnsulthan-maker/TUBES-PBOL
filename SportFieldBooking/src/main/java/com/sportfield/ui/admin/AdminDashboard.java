@@ -1,16 +1,20 @@
 package com.sportfield.ui.admin;
 
+import com.sportfield.model.*;
+import com.sportfield.ui.DisplayFormat;
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
 import com.sportfield.ui.components.RoundedButton;
 
-import javax.swing.*;
-import javax.swing.table.*;
 import java.awt.*;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
+
+import javax.swing.*;
+import javax.swing.table.*;
 
 public class AdminDashboard extends JPanel {
 
@@ -21,6 +25,7 @@ public class AdminDashboard extends JPanel {
 
     private final DefaultTableModel reservationTableModel;
     private final JTable reservationTable;
+    private List<Reservation> recentData = List.of();
 
     private final JPanel activityListPanel;
 
@@ -31,8 +36,9 @@ public class AdminDashboard extends JPanel {
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setOpaque(false);
-        content.setBorder(BorderFactory.createEmptyBorder(
-                Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG));
+        content.setBorder(
+                BorderFactory.createEmptyBorder(
+                        Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG));
 
         JPanel topBar = new JPanel(new BorderLayout());
         topBar.setOpaque(false);
@@ -56,8 +62,11 @@ public class AdminDashboard extends JPanel {
         titlePanel.add(Box.createVerticalStrut(4));
         titlePanel.add(lblSubtitle);
 
-        String todayStr = LocalDate.now()
-                .format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", new Locale("id", "ID")));
+        String todayStr =
+                LocalDate.now()
+                        .format(
+                                DateTimeFormatter.ofPattern(
+                                        "EEEE, dd MMMM yyyy", Locale.forLanguageTag("id-ID")));
         JLabel lblDate = new JLabel(todayStr);
         lblDate.setFont(Theme.FONT_BODY);
         lblDate.setForeground(Theme.TEXT_SECONDARY);
@@ -79,10 +88,10 @@ public class AdminDashboard extends JPanel {
 
         Color purpleAccent = new Color(139, 92, 246);
 
-        statsRow.add(createStatCard("🏟", "Total Lapangan", lblTotalLapangan, Theme.INFO));
-        statsRow.add(createStatCard("📅", "Reservasi Hari Ini", lblReservasiHariIni, Theme.SUCCESS));
-        statsRow.add(createStatCard("⏳", "Menunggu Konfirmasi", lblMenungguKonfirmasi, Theme.WARNING));
-        statsRow.add(createStatCard("💰", "Pendapatan Bulan Ini", lblPendapatan, purpleAccent));
+        statsRow.add(createStatCard("Total Lapangan", lblTotalLapangan, Theme.INFO));
+        statsRow.add(createStatCard("Reservasi Hari Ini", lblReservasiHariIni, Theme.SUCCESS));
+        statsRow.add(createStatCard("Menunggu Konfirmasi", lblMenungguKonfirmasi, Theme.WARNING));
+        statsRow.add(createStatCard("Total Pendapatan", lblPendapatan, purpleAccent));
 
         content.add(statsRow);
         content.add(Box.createVerticalStrut(Theme.PADDING));
@@ -99,10 +108,10 @@ public class AdminDashboard extends JPanel {
         gbc.gridx = 0;
         gbc.weightx = 0.65;
         CardPanel reservationCard = new CardPanel(Theme.CARD_RADIUS, true);
-        reservationCard.setGlassStyle(true);
         reservationCard.setLayout(new BorderLayout());
-        reservationCard.setBorder(BorderFactory.createEmptyBorder(
-                Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
+        reservationCard.setBorder(
+                BorderFactory.createEmptyBorder(
+                        Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
         reservationCard.setBackground(Theme.BG_CARD);
 
         JLabel lblReservationTitle = new JLabel("Reservasi Terbaru");
@@ -111,20 +120,14 @@ public class AdminDashboard extends JPanel {
         lblReservationTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, Theme.PADDING_SM, 0));
 
         String[] columns = {"ID", "Pelanggan", "Lapangan", "Tanggal", "Status", "Aksi"};
-        String[][] placeholderData = {
-                {"R001", "Andi Pratama", "Lapangan A", "2024-03-15", "Dikonfirmasi", ""},
-                {"R002", "Budi Santoso", "Lapangan B", "2024-03-15", "Menunggu", ""},
-                {"R003", "Citra Dewi", "Lapangan C", "2024-03-16", "Dikonfirmasi", ""},
-                {"R004", "Dian Permata", "Lapangan A", "2024-03-16", "Dibatalkan", ""},
-                {"R005", "Eko Saputra", "Lapangan B", "2024-03-17", "Menunggu", ""},
-        };
 
-        reservationTableModel = new DefaultTableModel(placeholderData, columns) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return column == 5;
-            }
-        };
+        reservationTableModel =
+                new DefaultTableModel(columns, 0) {
+                    @Override
+                    public boolean isCellEditable(int row, int column) {
+                        return column == 5;
+                    }
+                };
 
         reservationTable = new JTable(reservationTableModel);
         styleTable(reservationTable);
@@ -148,10 +151,10 @@ public class AdminDashboard extends JPanel {
         gbc.insets = new Insets(0, Theme.PADDING_SM / 2, 0, 0);
 
         CardPanel activityCard = new CardPanel(Theme.CARD_RADIUS, true);
-        activityCard.setGlassStyle(true);
         activityCard.setLayout(new BorderLayout());
-        activityCard.setBorder(BorderFactory.createEmptyBorder(
-                Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
+        activityCard.setBorder(
+                BorderFactory.createEmptyBorder(
+                        Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
         activityCard.setBackground(Theme.BG_CARD);
 
         JLabel lblActivityTitle = new JLabel("Aktivitas");
@@ -162,13 +165,6 @@ public class AdminDashboard extends JPanel {
         activityListPanel = new JPanel();
         activityListPanel.setLayout(new BoxLayout(activityListPanel, BoxLayout.Y_AXIS));
         activityListPanel.setOpaque(false);
-
-        addActivityItem("🟢", "Reservasi baru #R001", "Andi Pratama – Lapangan A", "2 menit lalu");
-        addActivityItem("🔵", "Pembayaran diterima #R002", "Budi Santoso – Rp 150.000", "15 menit lalu");
-        addActivityItem("🟢", "Reservasi baru #R003", "Citra Dewi – Lapangan C", "1 jam lalu");
-        addActivityItem("🟠", "Menunggu konfirmasi #R005", "Eko Saputra – Lapangan B", "2 jam lalu");
-        addActivityItem("🔴", "Reservasi dibatalkan #R004", "Dian Permata – Lapangan A", "3 jam lalu");
-        addActivityItem("🔵", "Pembayaran diterima #R001", "Andi Pratama – Rp 200.000", "5 jam lalu");
 
         JScrollPane activityScroll = new JScrollPane(activityListPanel);
         activityScroll.setBorder(BorderFactory.createEmptyBorder());
@@ -191,87 +187,81 @@ public class AdminDashboard extends JPanel {
         add(mainScroll, BorderLayout.CENTER);
     }
 
-    public void setStats(int lapangan, int reservasiHariIni, int menunggu, double pendapatan) {
+    public void setStats(int lapangan, int reservasiHariIni, int menunggu, long pendapatan) {
         lblTotalLapangan.setText(String.valueOf(lapangan));
         lblReservasiHariIni.setText(String.valueOf(reservasiHariIni));
         lblMenungguKonfirmasi.setText(String.valueOf(menunggu));
 
-        NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+        NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"));
         nf.setMaximumFractionDigits(0);
         lblPendapatan.setText(nf.format(pendapatan));
     }
 
-    public void setRecentReservations(String[][] data) {
+    public void setRecentReservations(List<Reservation> data) {
+        recentData = List.copyOf(data);
         reservationTableModel.setRowCount(0);
-        for (String[] row : data) {
-            String[] fullRow = new String[6];
-            System.arraycopy(row, 0, fullRow, 0, Math.min(row.length, 5));
-            fullRow[5] = "";
-            reservationTableModel.addRow(fullRow);
+        activityListPanel.removeAll();
+        for (Reservation r : data) {
+            String shortId = r.id().length() > 12 ? r.id().substring(0, 12) : r.id();
+            reservationTableModel.addRow(
+                    new Object[] {
+                        shortId,
+                        r.customerName(),
+                        r.fieldName(),
+                        DisplayFormat.date(r.date()),
+                        r.displayStatus().name(),
+                        ""
+                    });
+            addActivityItem(
+                    "•",
+                    r.customerName(),
+                    r.fieldName() + " — " + r.displayStatus(),
+                    DisplayFormat.date(r.date()));
         }
+        activityListPanel.revalidate();
+        activityListPanel.repaint();
     }
 
-    private CardPanel createStatCard(String icon, String title, JLabel valueLabel, Color accentColor) {
+    private CardPanel createStatCard(String title, JLabel valueLabel, Color accentColor) {
         CardPanel card = new CardPanel(Theme.CARD_RADIUS, true);
-        card.setGlassStyle(true);
         card.setLayout(new BorderLayout());
-        card.setBorder(BorderFactory.createEmptyBorder(
-                Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
+        card.setBorder(BorderFactory.createEmptyBorder(16, 14, 16, 14));
         card.setBackground(Theme.BG_CARD);
 
-        JPanel iconPanel = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 30));
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                g2.dispose();
-            }
-        };
-        iconPanel.setOpaque(false);
-        iconPanel.setPreferredSize(new Dimension(52, 52));
-        iconPanel.setLayout(new GridBagLayout());
-
-        JLabel lblIcon = new JLabel(icon);
-        lblIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 24));
-        iconPanel.add(lblIcon);
+        JPanel strip = new JPanel();
+        strip.setPreferredSize(new Dimension(4, 0));
+        strip.setBackground(accentColor);
 
         JPanel textPanel = new JPanel();
         textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
         textPanel.setOpaque(false);
-        textPanel.setBorder(BorderFactory.createEmptyBorder(0, Theme.PADDING_SM, 0, 0));
+        textPanel.setBorder(BorderFactory.createEmptyBorder(0, Theme.PADDING_SM + 4, 0, 0));
 
         JLabel lblTitle = new JLabel(title);
         lblTitle.setFont(Theme.FONT_SMALL);
         lblTitle.setForeground(Theme.TEXT_SECONDARY);
         lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 28));
-        valueLabel.setForeground(accentColor);
+        valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        valueLabel.setForeground(Theme.TEXT_PRIMARY);
         valueLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         textPanel.add(lblTitle);
-        textPanel.add(Box.createVerticalStrut(4));
+        textPanel.add(Box.createVerticalStrut(6));
         textPanel.add(valueLabel);
 
-        JPanel inner = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        inner.setOpaque(false);
-        inner.add(iconPanel);
-        inner.add(textPanel);
-
-        card.add(inner, BorderLayout.WEST);
+        card.add(strip, BorderLayout.WEST);
+        card.add(textPanel, BorderLayout.CENTER);
         return card;
     }
 
     private void addActivityItem(String statusDot, String title, String detail, String time) {
         JPanel item = new JPanel(new BorderLayout());
         item.setOpaque(false);
-        item.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_GLASS),
-                BorderFactory.createEmptyBorder(Theme.PADDING_SM, 0, Theme.PADDING_SM, 0)
-        ));
+        item.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_GLASS),
+                        BorderFactory.createEmptyBorder(Theme.PADDING_SM, 0, Theme.PADDING_SM, 0)));
         item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
 
         JPanel leftPanel = new JPanel();
@@ -322,18 +312,26 @@ public class AdminDashboard extends JPanel {
         header.setPreferredSize(new Dimension(header.getPreferredSize().width, 40));
         header.setReorderingAllowed(false);
 
-        DefaultTableCellRenderer paddedRenderer = new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object value,
-                    boolean isSelected, boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_GLASS),
-                        BorderFactory.createEmptyBorder(0, 8, 0, 8)
-                ));
-                return this;
-            }
-        };
+        DefaultTableCellRenderer paddedRenderer =
+                new DefaultTableCellRenderer() {
+                    @Override
+                    public Component getTableCellRendererComponent(
+                            JTable t,
+                            Object value,
+                            boolean isSelected,
+                            boolean hasFocus,
+                            int row,
+                            int column) {
+                        super.getTableCellRendererComponent(
+                                t, value, isSelected, hasFocus, row, column);
+                        setBorder(
+                                BorderFactory.createCompoundBorder(
+                                        BorderFactory.createMatteBorder(
+                                                0, 0, 1, 0, Theme.BORDER_GLASS),
+                                        BorderFactory.createEmptyBorder(0, 8, 0, 8)));
+                        return this;
+                    }
+                };
         for (int i = 0; i < table.getColumnCount(); i++) {
             if (i != 4 && i != 5) {
                 table.getColumnModel().getColumn(i).setCellRenderer(paddedRenderer);
@@ -341,30 +339,37 @@ public class AdminDashboard extends JPanel {
         }
 
         TableColumnModel cm = table.getColumnModel();
-        cm.getColumn(0).setPreferredWidth(60);
-        cm.getColumn(1).setPreferredWidth(140);
-        cm.getColumn(2).setPreferredWidth(110);
+        cm.getColumn(0).setPreferredWidth(100);
+        cm.getColumn(1).setPreferredWidth(115);
+        cm.getColumn(2).setPreferredWidth(180);
         cm.getColumn(3).setPreferredWidth(100);
-        cm.getColumn(4).setPreferredWidth(110);
+        cm.getColumn(4).setPreferredWidth(145);
         cm.getColumn(5).setPreferredWidth(80);
     }
 
     private static class StatusCellRenderer extends DefaultTableCellRenderer {
         @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int column) {
-            JLabel label = (JLabel) super.getTableCellRendererComponent(
-                    table, value, isSelected, hasFocus, row, column);
+        public Component getTableCellRendererComponent(
+                JTable table,
+                Object value,
+                boolean isSelected,
+                boolean hasFocus,
+                int row,
+                int column) {
+            JLabel label =
+                    (JLabel)
+                            super.getTableCellRendererComponent(
+                                    table, value, isSelected, hasFocus, row, column);
 
             String status = value != null ? value.toString() : "";
             label.setHorizontalAlignment(SwingConstants.CENTER);
             label.setFont(Theme.FONT_SMALL);
             label.setOpaque(true);
 
-            setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_GLASS),
-                    BorderFactory.createEmptyBorder(4, 8, 4, 8)
-            ));
+            setBorder(
+                    BorderFactory.createCompoundBorder(
+                            BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_GLASS),
+                            BorderFactory.createEmptyBorder(4, 8, 4, 8)));
 
             if (!isSelected) {
                 switch (status) {
@@ -406,8 +411,13 @@ public class AdminDashboard extends JPanel {
         }
 
         @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int column) {
+        public Component getTableCellRendererComponent(
+                JTable table,
+                Object value,
+                boolean isSelected,
+                boolean hasFocus,
+                int row,
+                int column) {
             if (isSelected) {
                 setBackground(Theme.PRIMARY_LIGHT);
             } else {
@@ -432,11 +442,28 @@ public class AdminDashboard extends JPanel {
             btnDetail.setFont(Theme.FONT_SMALL);
             btnDetail.addActionListener(e -> {
                 int row = reservationTable.getEditingRow();
-                if (row >= 0) {
-                    String id = reservationTableModel.getValueAt(row, 0).toString();
-                    JOptionPane.showMessageDialog(AdminDashboard.this,
-                            "Detail reservasi: " + id,
-                            "Detail", JOptionPane.INFORMATION_MESSAGE);
+                if (row >= 0 && row < recentData.size()) {
+                    Reservation r = recentData.get(row);
+                    JOptionPane.showMessageDialog(
+                            AdminDashboard.this,
+                            "Kode: "
+                                    + r.id()
+                                    + "\nPelanggan: "
+                                    + r.customerName()
+                                    + "\nLapangan: "
+                                    + r.fieldName()
+                                    + "\nJadwal: "
+                                    + DisplayFormat.date(r.date())
+                                    + " ("
+                                    + r.start()
+                                    + " - "
+                                    + r.end()
+                                    + ")\nTotal: Rp "
+                                    + DisplayFormat.money(r.total())
+                                    + "\nStatus: "
+                                    + r.displayStatus().name(),
+                            "Detail Reservasi",
+                            JOptionPane.INFORMATION_MESSAGE);
                 }
                 fireEditingStopped();
             });
@@ -444,8 +471,8 @@ public class AdminDashboard extends JPanel {
         }
 
         @Override
-        public Component getTableCellEditorComponent(JTable table, Object value,
-                boolean isSelected, int row, int column) {
+        public Component getTableCellEditorComponent(
+                JTable table, Object value, boolean isSelected, int row, int column) {
             panel.setBackground(Theme.PRIMARY_LIGHT);
             return panel;
         }

@@ -1,174 +1,312 @@
 package com.sportfield.ui.customer;
 
+import com.sportfield.model.SportField;
+import com.sportfield.ui.DisplayFormat;
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
+import com.sportfield.ui.components.FieldVisuals;
 import com.sportfield.ui.components.RoundedButton;
+
+import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import java.awt.*;
-import java.awt.geom.RoundRectangle2D;
-import java.text.NumberFormat;
-import java.util.Locale;
 
+/** Halaman detail lapangan olahraga: header ringkas, foto proporsional, dan tata letak dua kolom. */
 public class FieldDetailPanel extends JPanel {
 
-    private static final Color GREEN = new Color(105, 190, 75);
-
-    private String[] field;
+    private final JPanel content;
+    private SportField field;
+    private BufferedImage photo;
     private Runnable onBack;
     private Runnable onBook;
 
-    private final JPanel content = new JPanel();
-    private final RoundedButton bookButton = new RoundedButton("Booking", RoundedButton.Style.SUCCESS);
-
     public FieldDetailPanel() {
-        setLayout(new BorderLayout(0, 12));
+        setLayout(new BorderLayout());
         setBackground(Theme.BG_MAIN);
-        setBorder(new EmptyBorder(20, 28, 20, 28));
 
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        RoundedButton backButton = new RoundedButton("Kembali", RoundedButton.Style.SECONDARY);
-        backButton.setPreferredSize(new Dimension(120, 38));
-        backButton.addActionListener(e -> {
-            if (onBack != null) onBack.run();
-        });
-        JLabel heading = new JLabel("Detail Lapangan");
-        heading.setFont(Theme.FONT_TITLE.deriveFont(26f));
-        heading.setForeground(Theme.TEXT_PRIMARY);
-        header.add(backButton, BorderLayout.WEST);
-        header.add(heading, BorderLayout.CENTER);
-        add(header, BorderLayout.NORTH);
-
+        content = new ScrollableColumn();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setOpaque(false);
+        content.setBorder(new EmptyBorder(24, 28, 28, 28));
 
-        JPanel centeredContent = new JPanel(new GridBagLayout());
-        centeredContent.setOpaque(false);
-        centeredContent.add(content, new GridBagConstraints(
-                0, 0, 1, 1, 1, 0, GridBagConstraints.NORTH,
-                GridBagConstraints.HORIZONTAL, new Insets(0, 0, 0, 0), 0, 0));
-
-        JScrollPane scrollPane = new JScrollPane(centeredContent);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        JScrollPane scrollPane = new JScrollPane(content);
+        scrollPane.setBorder(null);
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(18);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         add(scrollPane, BorderLayout.CENTER);
-
-        bookButton.setFont(Theme.FONT_BUTTON);
-        bookButton.setPreferredSize(new Dimension(180, 44));
-        bookButton.addActionListener(e -> {
-            if (onBook != null) onBook.run();
-        });
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        footer.setOpaque(false);
-        footer.add(bookButton);
-        add(footer, BorderLayout.SOUTH);
     }
 
-    public void setField(String[] field) {
-        this.field = field == null ? null : field.clone();
+    public void setField(SportField field) {
+        this.field = field;
+        this.photo =
+                field == null
+                        ? null
+                        : FieldVisuals.loadImageOrDefault(
+                                field.photoPath(), field.type().name());
         content.removeAll();
 
-        if (this.field == null || this.field.length < 7) {
-            content.add(new JLabel("Detail lapangan tidak tersedia."));
-            bookButton.setEnabled(false);
+        if (this.field == null) {
+            JLabel empty = new JLabel("Detail lapangan tidak tersedia.");
+            empty.setFont(Theme.FONT_BODY);
+            empty.setForeground(Theme.TEXT_SECONDARY);
+            content.add(empty);
             content.revalidate();
             content.repaint();
             return;
         }
 
-        boolean available = isAvailable(getStatus());
-        bookButton.setEnabled(available);
+        // ── 1. Header ──
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setOpaque(false);
+        header.setAlignmentX(LEFT_ALIGNMENT);
 
-        JPanel photo = createPhotoBanner();
-        photo.setAlignmentX(Component.CENTER_ALIGNMENT);
-        content.add(photo);
-        content.add(Box.createVerticalStrut(16));
+        JButton backBtn = new JButton("← Kembali");
+        backBtn.setFont(Theme.FONT_BODY);
+        backBtn.setForeground(Theme.TEXT_SECONDARY);
+        backBtn.setContentAreaFilled(false);
+        backBtn.setBorderPainted(false);
+        backBtn.setFocusPainted(false);
+        backBtn.setBorder(new EmptyBorder(0, 0, 10, 8));
+        backBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        backBtn.setAlignmentX(LEFT_ALIGNMENT);
+        backBtn.addActionListener(e -> {
+            if (onBack != null) onBack.run();
+        });
+        header.add(backBtn);
 
-        CardPanel infoCard = new CardPanel();
-        infoCard.setLayout(new BoxLayout(infoCard, BoxLayout.Y_AXIS));
-        infoCard.setBackground(Color.WHITE);
-        infoCard.setBorder(new EmptyBorder(22, 28, 22, 28));
-        infoCard.setAlignmentX(Component.CENTER_ALIGNMENT);
-        infoCard.setMaximumSize(new Dimension(1000, Integer.MAX_VALUE));
+        JLabel nameLabel = new JLabel(field.name());
+        nameLabel.setFont(new Font("Segoe UI", Font.BOLD, 26));
+        nameLabel.setForeground(Theme.TEXT_PRIMARY);
+        nameLabel.setAlignmentX(LEFT_ALIGNMENT);
+        header.add(nameLabel);
+        header.add(Box.createVerticalStrut(4));
 
-        JLabel name = new JLabel(this.field[1]);
-        name.setFont(new Font("Georgia", Font.BOLD, 28));
-        name.setForeground(new Color(15, 27, 61));
-        name.setAlignmentX(Component.LEFT_ALIGNMENT);
-        infoCard.add(name);
-        infoCard.add(Box.createVerticalStrut(10));
+        JLabel typeSubtitle = new JLabel(FieldVisuals.capitalize(field.type().name()));
+        typeSubtitle.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        typeSubtitle.setForeground(Theme.TEXT_SECONDARY);
+        typeSubtitle.setAlignmentX(LEFT_ALIGNMENT);
+        header.add(typeSubtitle);
 
-        JPanel badges = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        badges.setOpaque(false);
-        badges.setAlignmentX(Component.LEFT_ALIGNMENT);
-        badges.add(createBadge(this.field[2], new Color(239, 248, 235), new Color(50, 105, 40)));
-        badges.add(createBadge(available ? "Tersedia" : "Penuh",
-                available ? new Color(232, 185, 35) : new Color(192, 57, 75), Color.WHITE));
-        infoCard.add(badges);
-        infoCard.add(Box.createVerticalStrut(18));
+        content.add(header);
+        content.add(Box.createVerticalStrut(18));
 
-        JPanel priceStatusRow = new JPanel(new BorderLayout(16, 0));
-        priceStatusRow.setOpaque(false);
-        priceStatusRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        priceStatusRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
-        JPanel priceBlock = new JPanel();
-        priceBlock.setLayout(new BoxLayout(priceBlock, BoxLayout.Y_AXIS));
-        priceBlock.setOpaque(false);
-        JLabel priceCaption = new JLabel("Harga sewa");
-        priceCaption.setFont(Theme.FONT_SMALL);
-        priceCaption.setForeground(Theme.TEXT_SECONDARY);
-        JLabel price = new JLabel("Rp " + formatPrice(this.field[3]) + " / jam");
-        price.setFont(new Font("Georgia", Font.BOLD, 23));
-        price.setForeground(new Color(15, 27, 61));
-        priceBlock.add(priceCaption);
-        priceBlock.add(Box.createVerticalStrut(3));
-        priceBlock.add(price);
-        priceStatusRow.add(priceBlock, BorderLayout.WEST);
+        // ── 2. Foto Lapangan Proporsional ──
+        JPanel photoBanner = createPhotoBanner();
+        photoBanner.setAlignmentX(LEFT_ALIGNMENT);
+        content.add(photoBanner);
+        content.add(Box.createVerticalStrut(24));
 
-        JLabel status = new JLabel(available ? "Lapangan tersedia untuk dipesan" : "Lapangan sedang penuh");
-        status.setFont(Theme.FONT_BODY.deriveFont(Font.BOLD));
-        status.setForeground(available ? new Color(22, 101, 52) : new Color(185, 28, 28));
-        priceStatusRow.add(status, BorderLayout.EAST);
-        infoCard.add(priceStatusRow);
-        infoCard.add(Box.createVerticalStrut(14));
-        infoCard.add(createDivider());
-        infoCard.add(Box.createVerticalStrut(14));
-        infoCard.add(createSectionTitle("Informasi lapangan"));
-        infoCard.add(Box.createVerticalStrut(8));
-        infoCard.add(createInfo("Jam operasional", safeField(4) + " - " + safeField(5)));
-        infoCard.add(createInfo("Fasilitas", getFacilities()));
-        infoCard.add(Box.createVerticalStrut(12));
-        infoCard.add(createSectionTitle("Tentang lapangan"));
-        JLabel description = new JLabel("<html><div style='width:880px'>"
-                + escapeHtml(safeField(6)) + "</div></html>");
-        description.setFont(Theme.FONT_BODY);
-        description.setForeground(Theme.TEXT_SECONDARY);
-        description.setAlignmentX(Component.LEFT_ALIGNMENT);
-        infoCard.add(Box.createVerticalStrut(5));
-        infoCard.add(description);
+        // ── 3. Dua Kolom Informasi (65% kiri : 35% kanan, gap 28px) ──
+        JPanel twoCol = new JPanel(new GridBagLayout());
+        twoCol.setOpaque(false);
+        twoCol.setAlignmentX(LEFT_ALIGNMENT);
 
-        content.add(infoCard);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.NORTHWEST;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        gbc.gridx = 0;
+        gbc.weightx = 0.62;
+        gbc.insets = new Insets(0, 0, 0, 28);
+        twoCol.add(buildLeftColumn(field), gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.38;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        twoCol.add(buildRightColumn(field), gbc);
+
+        content.add(twoCol);
         content.revalidate();
         content.repaint();
     }
 
-    public String[] getField() {
-        return field == null ? null : field.clone();
+    private JPanel buildLeftColumn(SportField f) {
+        JPanel left = new JPanel();
+        left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
+        left.setOpaque(false);
+
+        JLabel aboutTitle = new JLabel("Tentang lapangan");
+        aboutTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        aboutTitle.setForeground(Theme.TEXT_PRIMARY);
+        aboutTitle.setAlignmentX(LEFT_ALIGNMENT);
+        left.add(aboutTitle);
+        left.add(Box.createVerticalStrut(10));
+
+        String descText =
+                f.description().isBlank()
+                        ? "Lapangan "
+                                + FieldVisuals.capitalize(f.type().name())
+                                + " siap digunakan sesuai jam operasional."
+                        : f.description();
+        JTextArea descArea = DisplayFormat.text(descText);
+        descArea.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        descArea.setForeground(Theme.TEXT_SECONDARY);
+        descArea.setAlignmentX(LEFT_ALIGNMENT);
+        left.add(descArea);
+        left.add(Box.createVerticalStrut(24));
+
+        JLabel infoTitle = new JLabel("Informasi lapangan");
+        infoTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        infoTitle.setForeground(Theme.TEXT_PRIMARY);
+        infoTitle.setAlignmentX(LEFT_ALIGNMENT);
+        left.add(infoTitle);
+        left.add(Box.createVerticalStrut(14));
+
+        JPanel infoGrid = new JPanel(new GridLayout(0, 2, 24, 18));
+        infoGrid.setOpaque(false);
+        infoGrid.setAlignmentX(LEFT_ALIGNMENT);
+        infoGrid.add(createInfoItem("Jenis olahraga", FieldVisuals.capitalize(f.type().name())));
+        infoGrid.add(createInfoItem("Status lapangan", f.active() ? "Tersedia" : "Nonaktif"));
+        infoGrid.add(createInfoItem("Jam buka", f.opening().toString()));
+        infoGrid.add(createInfoItem("Jam tutup", f.closing().toString()));
+        left.add(infoGrid);
+
+        return left;
     }
 
-    public double getHourlyPrice() {
-        if (field == null || field.length < 4) return 0;
-        String digits = field[3].replaceAll("[^0-9]", "");
-        try {
-            return digits.isEmpty() ? 0 : Double.parseDouble(digits);
-        } catch (NumberFormatException exception) {
-            return 0;
-        }
+    private static JPanel createInfoItem(String label, String value) {
+        JPanel item = new JPanel();
+        item.setLayout(new BoxLayout(item, BoxLayout.Y_AXIS));
+        item.setOpaque(false);
+
+        JLabel lbl = new JLabel(label);
+        lbl.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        lbl.setForeground(Theme.TEXT_SECONDARY);
+        lbl.setAlignmentX(LEFT_ALIGNMENT);
+
+        JLabel val = new JLabel(value);
+        val.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        val.setForeground(Theme.TEXT_PRIMARY);
+        val.setAlignmentX(LEFT_ALIGNMENT);
+
+        item.add(lbl);
+        item.add(Box.createVerticalStrut(6));
+        item.add(val);
+        return item;
+    }
+
+    private JPanel buildRightColumn(SportField f) {
+        CardPanel priceCard = new CardPanel();
+        priceCard.setLayout(new BoxLayout(priceCard, BoxLayout.Y_AXIS));
+        priceCard.setBorder(new EmptyBorder(20, 22, 20, 22));
+
+        JLabel rateCaption = new JLabel("Harga sewa");
+        rateCaption.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        rateCaption.setForeground(Theme.TEXT_SECONDARY);
+        rateCaption.setAlignmentX(LEFT_ALIGNMENT);
+        rateCaption.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+        priceCard.add(rateCaption);
+        priceCard.add(Box.createVerticalStrut(6));
+
+        JLabel priceLabel = new JLabel("Rp " + DisplayFormat.money(f.hourlyRate()));
+        priceLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        priceLabel.setForeground(Theme.PRIMARY);
+        priceLabel.setAlignmentX(LEFT_ALIGNMENT);
+        priceLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        priceCard.add(priceLabel);
+        priceCard.add(Box.createVerticalStrut(2));
+
+        JLabel perHourLabel = new JLabel("per jam");
+        perHourLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        perHourLabel.setForeground(Theme.TEXT_SECONDARY);
+        perHourLabel.setAlignmentX(LEFT_ALIGNMENT);
+        perHourLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 18));
+        priceCard.add(perHourLabel);
+        priceCard.add(Box.createVerticalStrut(14));
+
+        JLabel statusLabel =
+                new JLabel(f.active() ? "Tersedia untuk dipesan" : "Lapangan sedang nonaktif");
+        statusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        statusLabel.setForeground(f.active() ? Theme.SUCCESS : Theme.DANGER);
+        statusLabel.setAlignmentX(LEFT_ALIGNMENT);
+        statusLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+        priceCard.add(statusLabel);
+        priceCard.add(Box.createVerticalStrut(16));
+
+        RoundedButton bookButton =
+                new RoundedButton("Pesan lapangan", RoundedButton.Style.PRIMARY);
+        bookButton.setEnabled(f.active());
+        bookButton.setPreferredSize(new Dimension(0, 42));
+        bookButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        bookButton.setAlignmentX(LEFT_ALIGNMENT);
+        bookButton.addActionListener(e -> {
+            if (onBook != null) onBook.run();
+        });
+        priceCard.add(bookButton);
+        priceCard.add(Box.createVerticalStrut(12));
+
+        JTextArea note =
+                DisplayFormat.text("Pilih tanggal dan jam bermain pada tahap berikutnya.");
+        note.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        note.setForeground(Theme.TEXT_SECONDARY);
+        note.setAlignmentX(LEFT_ALIGNMENT);
+        priceCard.add(note);
+
+        return priceCard;
+    }
+
+    private JPanel createPhotoBanner() {
+        JPanel banner =
+                new JPanel() {
+                    @Override
+                    protected void paintComponent(Graphics graphics) {
+                        super.paintComponent(graphics);
+                        Graphics2D g = (Graphics2D) graphics.create();
+                        g.setRenderingHint(
+                                RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g.setRenderingHint(
+                                RenderingHints.KEY_INTERPOLATION,
+                                RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+                        int w = getWidth();
+                        int h = getHeight();
+                        Shape clip = new RoundRectangle2D.Float(0, 0, w, h, 14, 14);
+                        g.setClip(clip);
+
+                        if (photo != null) {
+                            double scale =
+                                    Math.max(
+                                            (double) w / photo.getWidth(),
+                                            (double) h / photo.getHeight());
+                            int dw = (int) Math.ceil(photo.getWidth() * scale);
+                            int dh = (int) Math.ceil(photo.getHeight() * scale);
+                            g.drawImage(
+                                    photo,
+                                    (w - dw) / 2,
+                                    (h - dh) / 2,
+                                    dw,
+                                    dh,
+                                    null);
+                        } else {
+                            g.setColor(new Color(241, 245, 249));
+                            g.fillRect(0, 0, w, h);
+                            g.setColor(Theme.TEXT_SECONDARY);
+                            g.setFont(Theme.FONT_BODY);
+                            String msg = "Foto tidak tersedia";
+                            FontMetrics fm = g.getFontMetrics();
+                            g.drawString(
+                                    msg,
+                                    (w - fm.stringWidth(msg)) / 2,
+                                    (h + fm.getAscent() - fm.getDescent()) / 2);
+                        }
+                        g.dispose();
+                    }
+                };
+        banner.setOpaque(false);
+        banner.setPreferredSize(new Dimension(0, 260));
+        banner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 260));
+        return banner;
+    }
+
+    public SportField getField() {
+        return field;
     }
 
     public void setOnBack(Runnable onBack) {
@@ -179,133 +317,30 @@ public class FieldDetailPanel extends JPanel {
         this.onBook = onBook;
     }
 
-    private JPanel createPhotoBanner() {
-        JPanel banner = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics graphics) {
-                super.paintComponent(graphics);
-                Graphics2D g = (Graphics2D) graphics.create();
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                int width = getWidth();
-                int height = getHeight();
-                Shape rounded = new RoundRectangle2D.Float(0, 0, width, height, 18, 18);
-                g.clip(rounded);
-                g.setPaint(new GradientPaint(0, 0, new Color(221, 237, 202),
-                        width, height, new Color(132, 177, 115)));
-                g.fillRect(0, 0, width, height);
-                g.setColor(new Color(255, 255, 255, 125));
-                g.setStroke(new BasicStroke(1.5f));
-                int marginX = Math.max(28, width / 8);
-                int marginY = 18;
-                int courtWidth = Math.max(1, width - marginX * 2);
-                int courtHeight = Math.max(1, height - marginY * 2);
-                g.drawRoundRect(marginX, marginY, courtWidth, courtHeight, 12, 12);
-                g.drawLine(width / 2, marginY, width / 2, marginY + courtHeight);
-                int circle = Math.min(56, height / 3);
-                g.drawOval(width / 2 - circle / 2, height / 2 - circle / 2, circle, circle);
-                g.dispose();
-            }
-        };
-        banner.setOpaque(false);
-        banner.setPreferredSize(new Dimension(1000, 220));
-        banner.setMaximumSize(new Dimension(1000, 220));
-        banner.setMinimumSize(new Dimension(400, 180));
-        return banner;
-    }
-
-    private JLabel createSectionTitle(String text) {
-        JLabel label = new JLabel(text);
-        label.setFont(Theme.FONT_HEADING);
-        label.setForeground(Theme.TEXT_PRIMARY);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return label;
-    }
-
-    private JPanel createInfo(String title, String value) {
-        JPanel row = new JPanel(new BorderLayout(16, 0));
-        row.setOpaque(false);
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        JLabel key = new JLabel(title);
-        key.setFont(Theme.FONT_BODY);
-        key.setForeground(Theme.TEXT_SECONDARY);
-        JLabel val = new JLabel(value);
-        val.setFont(Theme.FONT_BODY.deriveFont(Font.BOLD));
-        val.setForeground(Theme.TEXT_PRIMARY);
-        row.add(key, BorderLayout.WEST);
-        row.add(val, BorderLayout.CENTER);
-        return row;
-    }
-
-    private JPanel createDivider() {
-        JPanel divider = new JPanel();
-        divider.setBackground(new Color(236, 233, 226));
-        divider.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        divider.setPreferredSize(new Dimension(1, 1));
-        divider.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return divider;
-    }
-
-    private JLabel createBadge(String text, Color background, Color foreground) {
-        JLabel badge = new JLabel(text) {
-            @Override
-            protected void paintComponent(Graphics graphics) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g.setColor(background);
-                g.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 18, 18));
-                g.dispose();
-                super.paintComponent(graphics);
-            }
-        };
-        badge.setFont(Theme.FONT_SMALL.deriveFont(Font.BOLD));
-        badge.setForeground(foreground);
-        badge.setOpaque(false);
-        badge.setBorder(new EmptyBorder(6, 12, 6, 12));
-        return badge;
-    }
-
-    private String getFacilities() {
-        if (field.length > 7 && !isAvailabilityValue(field[7])) return field[7];
-        return "Informasi fasilitas belum tersedia";
-    }
-
-    private String getStatus() {
-        if (field.length > 8) return field[8];
-        if (field.length > 7 && isAvailabilityValue(field[7])) return field[7];
-        return "Tersedia";
-    }
-
-    private boolean isAvailable(String value) {
-        String status = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-        return !status.equals("false") && !status.equals("penuh")
-                && !status.equals("tidak tersedia") && !status.equals("unavailable");
-    }
-
-    private boolean isAvailabilityValue(String value) {
-        if (value == null) return false;
-        String normalized = value.trim().toLowerCase(Locale.ROOT);
-        return normalized.equals("true") || normalized.equals("false")
-                || normalized.equals("tersedia") || normalized.equals("penuh")
-                || normalized.equals("tidak tersedia") || normalized.equals("available")
-                || normalized.equals("unavailable");
-    }
-
-    private String safeField(int index) {
-        return field.length > index && field[index] != null ? field[index] : "-";
-    }
-
-    private String formatPrice(String value) {
-        String digits = value == null ? "" : value.replaceAll("[^0-9]", "");
-        try {
-            return digits.isEmpty() ? "-" : NumberFormat.getNumberInstance(new Locale("id", "ID"))
-                    .format(Long.parseLong(digits));
-        } catch (NumberFormatException exception) {
-            return value;
+    private static class ScrollableColumn extends JPanel implements Scrollable {
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
         }
-    }
 
-    private String escapeHtml(String text) {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        @Override
+        public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle r, int o, int d) {
+            return 64;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 }

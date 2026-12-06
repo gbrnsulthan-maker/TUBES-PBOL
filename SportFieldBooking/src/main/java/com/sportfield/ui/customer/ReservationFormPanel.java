@@ -1,4 +1,3 @@
-
 package com.sportfield.ui.customer;
 
 import com.sportfield.ui.Theme;
@@ -6,9 +5,10 @@ import com.sportfield.ui.components.CardPanel;
 import com.sportfield.ui.components.RoundedButton;
 import com.sportfield.ui.components.RoundedTextField;
 
+import java.awt.*;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import java.awt.*;
 
 public class ReservationFormPanel extends JPanel {
 
@@ -35,12 +35,7 @@ public class ReservationFormPanel extends JPanel {
     public ReservationFormPanel() {
         setBackground(Theme.BG_MAIN);
         setLayout(new BorderLayout());
-        setBorder(new EmptyBorder(
-                Theme.PADDING,
-                Theme.PADDING,
-                Theme.PADDING,
-                Theme.PADDING
-        ));
+        setBorder(new EmptyBorder(Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
         buildUI();
     }
 
@@ -55,9 +50,7 @@ public class ReservationFormPanel extends JPanel {
         title.setAlignmentX(LEFT_ALIGNMENT);
         content.add(title);
 
-        JLabel subtitle = new JLabel(
-                "Periksa detail dan pilih metode pembayaran"
-        );
+        JLabel subtitle = new JLabel("Periksa detail dan pilih metode pembayaran");
         subtitle.setFont(Theme.FONT_BODY);
         subtitle.setForeground(Theme.TEXT_SECONDARY);
         subtitle.setAlignmentX(LEFT_ALIGNMENT);
@@ -75,26 +68,18 @@ public class ReservationFormPanel extends JPanel {
         content.add(columns);
         content.add(Box.createVerticalStrut(24));
 
-        JPanel btnPanel = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 12, 0)
-        );
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         btnPanel.setOpaque(false);
         btnPanel.setAlignmentX(LEFT_ALIGNMENT);
         btnPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
 
-        RoundedButton backBtn = new RoundedButton(
-                "← Kembali",
-                RoundedButton.Style.SECONDARY
-        );
+        RoundedButton backBtn = new RoundedButton("← Kembali", RoundedButton.Style.SECONDARY);
 
         backBtn.addActionListener(e -> {
             if (onBack != null) onBack.run();
         });
 
-        confirmBtn = new RoundedButton(
-                "Buat Reservasi",
-                RoundedButton.Style.PRIMARY
-        );
+        confirmBtn = new RoundedButton("Buat Reservasi", RoundedButton.Style.PRIMARY);
 
         confirmBtn.setPreferredSize(new Dimension(200, 44));
 
@@ -109,9 +94,7 @@ public class ReservationFormPanel extends JPanel {
         JScrollPane scrollPane = new JScrollPane(content);
         scrollPane.setBorder(null);
         scrollPane.getViewport().setBackground(Theme.BG_MAIN);
-        scrollPane.setHorizontalScrollBarPolicy(
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
-        );
+        scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
         add(scrollPane, BorderLayout.CENTER);
     }
@@ -121,7 +104,7 @@ public class ReservationFormPanel extends JPanel {
         card.setBorder(new EmptyBorder(24, 24, 24, 24));
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
 
-        JLabel header = new JLabel("📋 Detail Reservasi");
+        JLabel header = new JLabel("Detail Reservasi");
         header.setFont(Theme.FONT_SUBTITLE);
         header.setForeground(Theme.TEXT_PRIMARY);
         header.setAlignmentX(LEFT_ALIGNMENT);
@@ -143,7 +126,6 @@ public class ReservationFormPanel extends JPanel {
         card.add(Box.createVerticalStrut(12));
 
         subtotalLabel = addInfoRow(card, "Subtotal", "Rp 0");
-        discountLabel = addInfoRow(card, "Diskon", "- Rp 0");
 
         card.add(Box.createVerticalStrut(8));
 
@@ -162,9 +144,10 @@ public class ReservationFormPanel extends JPanel {
         totalTitle.setFont(new Font("Segoe UI", Font.BOLD, 16));
         totalTitle.setForeground(Theme.TEXT_PRIMARY);
 
-        totalLabel = new JLabel("Rp 0");
+        totalLabel = new JLabel("Rp 0", SwingConstants.RIGHT);
         totalLabel.setFont(new Font("Segoe UI", Font.BOLD, 20));
         totalLabel.setForeground(Theme.PRIMARY);
+        totalLabel.setBorder(new EmptyBorder(0, 4, 0, 4));
 
         totalRow.add(totalTitle, BorderLayout.WEST);
         totalRow.add(totalLabel, BorderLayout.EAST);
@@ -173,11 +156,7 @@ public class ReservationFormPanel extends JPanel {
         return card;
     }
 
-    private JLabel addInfoRow(
-            JPanel parent,
-            String label,
-            String value
-    ) {
+    private JLabel addInfoRow(JPanel parent, String label, String value) {
         JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
         row.setAlignmentX(LEFT_ALIGNMENT);
@@ -204,7 +183,7 @@ public class ReservationFormPanel extends JPanel {
         card.setBorder(new EmptyBorder(24, 24, 24, 24));
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
 
-        JLabel header = new JLabel("💳 Metode Pembayaran");
+        JLabel header = new JLabel("Metode Pembayaran");
         header.setFont(Theme.FONT_SUBTITLE);
         header.setForeground(Theme.TEXT_PRIMARY);
         header.setAlignmentX(LEFT_ALIGNMENT);
@@ -213,7 +192,7 @@ public class ReservationFormPanel extends JPanel {
 
         ButtonGroup group = new ButtonGroup();
 
-        cashRadio = new JRadioButton("  💵  Tunai");
+        cashRadio = new JRadioButton("Tunai");
         cashRadio.setFont(Theme.FONT_BODY);
         cashRadio.setForeground(Theme.TEXT_PRIMARY);
         cashRadio.setOpaque(false);
@@ -221,7 +200,7 @@ public class ReservationFormPanel extends JPanel {
         cashRadio.setAlignmentX(LEFT_ALIGNMENT);
         cashRadio.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
-        transferRadio = new JRadioButton("  🏦  Transfer Bank");
+        transferRadio = new JRadioButton("Transfer Bank (SIMULASI)");
         transferRadio.setFont(Theme.FONT_BODY);
         transferRadio.setForeground(Theme.TEXT_PRIMARY);
         transferRadio.setOpaque(false);
@@ -240,9 +219,7 @@ public class ReservationFormPanel extends JPanel {
         card.add(Box.createVerticalStrut(12));
 
         transferFields = new JPanel();
-        transferFields.setLayout(
-                new BoxLayout(transferFields, BoxLayout.Y_AXIS)
-        );
+        transferFields.setLayout(new BoxLayout(transferFields, BoxLayout.Y_AXIS));
         transferFields.setOpaque(false);
         transferFields.setAlignmentX(LEFT_ALIGNMENT);
         transferFields.setVisible(false);
@@ -254,12 +231,8 @@ public class ReservationFormPanel extends JPanel {
         transferFields.add(bankLabel);
         transferFields.add(Box.createVerticalStrut(4));
 
-        bankNameField = new RoundedTextField(
-                "Contoh: BCA, Mandiri, BNI"
-        );
-        bankNameField.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 44)
-        );
+        bankNameField = new RoundedTextField("Opsional: bank simulasi");
+        bankNameField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         bankNameField.setAlignmentX(LEFT_ALIGNMENT);
         transferFields.add(bankNameField);
         transferFields.add(Box.createVerticalStrut(10));
@@ -271,12 +244,8 @@ public class ReservationFormPanel extends JPanel {
         transferFields.add(accLabel);
         transferFields.add(Box.createVerticalStrut(4));
 
-        accountField = new RoundedTextField(
-                "Masukkan nomor rekening"
-        );
-        accountField.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 44)
-        );
+        accountField = new RoundedTextField("Opsional: nomor simulasi");
+        accountField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         accountField.setAlignmentX(LEFT_ALIGNMENT);
         transferFields.add(accountField);
 
@@ -291,7 +260,7 @@ public class ReservationFormPanel extends JPanel {
 
         transferRadio.addActionListener(e -> {
             transferFields.setVisible(true);
-            confirmBtn.setText("Bayar Sekarang");
+            confirmBtn.setText("Simulasikan Pembayaran");
             revalidate();
             repaint();
         });
@@ -303,12 +272,10 @@ public class ReservationFormPanel extends JPanel {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBackground(Theme.BG_MAIN);
 
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(
-                        Theme.BORDER, 1, true
-                ),
-                new EmptyBorder(12, 12, 12, 12)
-        ));
+        panel.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(Theme.BORDER, 1, true),
+                        new EmptyBorder(12, 12, 12, 12)));
 
         panel.setAlignmentX(LEFT_ALIGNMENT);
         panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
@@ -321,14 +288,12 @@ public class ReservationFormPanel extends JPanel {
             if (parent != null) {
                 for (Component c : parent.getComponents()) {
                     if (c instanceof JPanel) {
-                        ((JPanel) c).setBorder(
-                                BorderFactory.createCompoundBorder(
-                                        BorderFactory.createLineBorder(
-                                                Theme.BORDER, 1, true
-                                        ),
-                                        new EmptyBorder(12, 12, 12, 12)
-                                )
-                        );
+                        ((JPanel) c)
+                                .setBorder(
+                                        BorderFactory.createCompoundBorder(
+                                                BorderFactory.createLineBorder(
+                                                        Theme.BORDER, 1, true),
+                                                new EmptyBorder(12, 12, 12, 12)));
 
                         ((JPanel) c).setBackground(Theme.BG_MAIN);
                     }
@@ -337,12 +302,8 @@ public class ReservationFormPanel extends JPanel {
 
             panel.setBorder(
                     BorderFactory.createCompoundBorder(
-                            BorderFactory.createLineBorder(
-                                    Theme.PRIMARY, 2, true
-                            ),
-                            new EmptyBorder(11, 11, 11, 11)
-                    )
-            );
+                            BorderFactory.createLineBorder(Theme.PRIMARY, 2, true),
+                            new EmptyBorder(11, 11, 11, 11)));
 
             panel.setBackground(Theme.PRIMARY_LIGHT);
         });
@@ -356,10 +317,9 @@ public class ReservationFormPanel extends JPanel {
             String date,
             String time,
             int duration,
-            double pricePerHour,
-            double discount,
-            double total
-    ) {
+            long pricePerHour,
+            long discount,
+            long total) {
         fieldNameLabel.setText(fieldName);
         fieldTypeLabel.setText(type);
         dateLabel.setText(date);
@@ -367,28 +327,13 @@ public class ReservationFormPanel extends JPanel {
         durationLabel.setText(duration + " jam");
 
         subtotalLabel.setText(
-                String.format("Rp %,.0f", pricePerHour * duration)
-        );
+                "Rp " + com.sportfield.ui.DisplayFormat.money(pricePerHour * duration));
 
-        discountLabel.setText(
-                String.format("- Rp %,.0f", discount)
-        );
-
-        totalLabel.setText(
-                String.format("Rp %,.0f", total)
-        );
+        totalLabel.setText(com.sportfield.ui.DisplayFormat.money(total).replaceFirst("^", "Rp "));
     }
 
     public String getSelectedPaymentMethod() {
         return cashRadio.isSelected() ? "TUNAI" : "TRANSFER";
-    }
-
-    public String getBankName() {
-        return bankNameField.getText().trim();
-    }
-
-    public String getAccountNumber() {
-        return accountField.getText().trim();
     }
 
     public void setOnConfirm(Runnable onConfirm) {

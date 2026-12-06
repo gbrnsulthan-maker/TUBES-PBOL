@@ -1,20 +1,21 @@
 package com.sportfield.ui.admin;
 
+import com.sportfield.model.*;
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
 import com.sportfield.ui.components.RoundedButton;
 
+import java.awt.*;
+import java.util.List;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import java.awt.*;
 
-/**
- * Panel kelola jadwal operasional lapangan.
- */
+/** Panel kelola jadwal operasional lapangan. */
 public class ManageSchedulePanel extends JPanel {
 
     private JComboBox<String> fieldCombo;
-    private String[] fieldIds;
+    private List<SportField> fields = List.of();
     private JComboBox<String> bukaCombo;
     private JComboBox<String> tutupCombo;
     private JPanel slotGrid;
@@ -60,7 +61,7 @@ public class ManageSchedulePanel extends JPanel {
         selectorCard.add(selectLabel);
         selectorCard.add(Box.createVerticalStrut(8));
 
-        fieldCombo = new JComboBox<>(new String[]{"-- Pilih Lapangan --"});
+        fieldCombo = new JComboBox<>(new String[] {"-- Pilih Lapangan --"});
         fieldCombo.setFont(Theme.FONT_BODY);
         fieldCombo.setMaximumSize(new Dimension(400, 40));
         fieldCombo.setAlignmentX(LEFT_ALIGNMENT);
@@ -76,7 +77,7 @@ public class ManageSchedulePanel extends JPanel {
         scheduleCard.setAlignmentX(LEFT_ALIGNMENT);
         scheduleCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 200));
 
-        JLabel schedTitle = new JLabel("⏰ Jam Operasional");
+        JLabel schedTitle = new JLabel("Jam Operasional");
         schedTitle.setFont(Theme.FONT_SUBTITLE);
         schedTitle.setForeground(Theme.TEXT_PRIMARY);
         schedTitle.setAlignmentX(LEFT_ALIGNMENT);
@@ -87,8 +88,10 @@ public class ManageSchedulePanel extends JPanel {
         jamRow.setOpaque(false);
         jamRow.setAlignmentX(LEFT_ALIGNMENT);
 
-        String[] jamOptions = {"06:00","07:00","08:00","09:00","10:00","11:00","12:00",
-            "13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00"};
+        String[] jamOptions = {
+            "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00",
+            "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00"
+        };
 
         JLabel bukaLabel = new JLabel("Jam Buka:");
         bukaLabel.setFont(Theme.FONT_BODY);
@@ -108,9 +111,11 @@ public class ManageSchedulePanel extends JPanel {
         tutupCombo.setSelectedItem("22:00");
         tutupCombo.setPreferredSize(new Dimension(100, 36));
 
-        RoundedButton saveBtn = new RoundedButton("💾 Simpan Jadwal", RoundedButton.Style.PRIMARY);
+        RoundedButton saveBtn = new RoundedButton("Simpan Jadwal", RoundedButton.Style.PRIMARY);
         saveBtn.setPreferredSize(new Dimension(180, 38));
-        saveBtn.addActionListener(e -> { if (onSave != null) onSave.run(); });
+        saveBtn.addActionListener(e -> {
+            if (onSave != null) onSave.run();
+        });
 
         jamRow.add(bukaLabel);
         jamRow.add(bukaCombo);
@@ -130,7 +135,7 @@ public class ManageSchedulePanel extends JPanel {
         previewCard.setLayout(new BorderLayout());
         previewCard.setAlignmentX(LEFT_ALIGNMENT);
 
-        JLabel previewTitle = new JLabel("📅 Preview Slot");
+        JLabel previewTitle = new JLabel("Preview Slot");
         previewTitle.setFont(Theme.FONT_SUBTITLE);
         previewTitle.setForeground(Theme.TEXT_PRIMARY);
         previewCard.add(previewTitle, BorderLayout.NORTH);
@@ -151,6 +156,7 @@ public class ManageSchedulePanel extends JPanel {
         scroll.setBorder(null);
         scroll.getViewport().setBackground(Theme.BG_MAIN);
         add(scroll, BorderLayout.CENTER);
+        fieldCombo.addActionListener(e -> showSelectedSchedule());
     }
 
     private void refreshSlotPreview() {
@@ -163,15 +169,16 @@ public class ManageSchedulePanel extends JPanel {
         int end = Integer.parseInt(tutup.split(":")[0]);
 
         for (int h = start; h < end; h++) {
-            JLabel slot = new JLabel(String.format("%02d:00 - %02d:00", h, h + 1), SwingConstants.CENTER);
+            JLabel slot =
+                    new JLabel(String.format("%02d:00 - %02d:00", h, h + 1), SwingConstants.CENTER);
             slot.setFont(Theme.FONT_SMALL);
             slot.setOpaque(true);
             slot.setBackground(new Color(220, 252, 231)); // Light green = available
             slot.setForeground(new Color(22, 101, 52));
-            slot.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(187, 247, 208), 1, true),
-                new EmptyBorder(8, 6, 8, 6)
-            ));
+            slot.setBorder(
+                    BorderFactory.createCompoundBorder(
+                            BorderFactory.createLineBorder(new Color(187, 247, 208), 1, true),
+                            new EmptyBorder(8, 6, 8, 6)));
             slotGrid.add(slot);
         }
 
@@ -181,12 +188,21 @@ public class ManageSchedulePanel extends JPanel {
 
     // ── Public API ──
 
-    public void setFieldOptions(String[] names, String[] ids) {
-        this.fieldIds = ids;
+    public void setFieldOptions(List<SportField> fields) {
+        String selectedId = getSelectedFieldId();
+        this.fields = List.copyOf(fields);
         fieldCombo.removeAllItems();
-        for (String name : names) {
-            fieldCombo.addItem(name);
+        for (SportField f : fields) fieldCombo.addItem(f.name());
+        for (int i = 0; i < fields.size(); i++) {
+            if (fields.get(i).id().equals(selectedId)) fieldCombo.setSelectedIndex(i);
         }
+        showSelectedSchedule();
+    }
+
+    private void showSelectedSchedule() {
+        int i = fieldCombo.getSelectedIndex();
+        if (i >= 0 && i < fields.size())
+            setSchedule(fields.get(i).opening().toString(), fields.get(i).closing().toString());
     }
 
     public void setSchedule(String jamBuka, String jamTutup) {
@@ -196,11 +212,19 @@ public class ManageSchedulePanel extends JPanel {
     }
 
     public String getSelectedFieldId() {
-        int idx = fieldCombo.getSelectedIndex();
-        return (fieldIds != null && idx >= 0 && idx < fieldIds.length) ? fieldIds[idx] : "";
+        int i = fieldCombo.getSelectedIndex();
+        return i >= 0 && i < fields.size() ? fields.get(i).id() : null;
     }
 
-    public String getJamBuka() { return (String) bukaCombo.getSelectedItem(); }
-    public String getJamTutup() { return (String) tutupCombo.getSelectedItem(); }
-    public void setOnSave(Runnable r) { this.onSave = r; }
+    public String getJamBuka() {
+        return (String) bukaCombo.getSelectedItem();
+    }
+
+    public String getJamTutup() {
+        return (String) tutupCombo.getSelectedItem();
+    }
+
+    public void setOnSave(Runnable r) {
+        this.onSave = r;
+    }
 }

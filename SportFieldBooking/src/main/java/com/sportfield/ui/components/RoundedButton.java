@@ -67,13 +67,13 @@ public class RoundedButton extends JButton {
             case PRIMARY:
                 bgColor = Theme.PRIMARY;
                 hoverColor = Theme.PRIMARY_HOVER;
-                pressedColor = new Color(60, 95, 230);
+                pressedColor = Theme.PRIMARY.darker();
                 fgColor = Theme.TEXT_WHITE;
                 break;
             case SECONDARY:
-                bgColor = Theme.BG_CARD;
+                bgColor = new Color(241, 245, 249);
                 hoverColor = Theme.BORDER;
-                pressedColor = new Color(209, 213, 219);
+                pressedColor = new Color(203, 213, 225);
                 fgColor = Theme.TEXT_PRIMARY;
                 break;
             case DANGER:
@@ -95,9 +95,9 @@ public class RoundedButton extends JButton {
                 fgColor = Theme.PRIMARY;
                 break;
             case GRADIENT:
-                bgColor = Theme.GRADIENT_BLUE;
+                bgColor = Theme.PRIMARY;
                 hoverColor = Theme.PRIMARY_HOVER;
-                pressedColor = new Color(60, 95, 230);
+                pressedColor = new Color(20, 83, 45);
                 fgColor = Theme.TEXT_WHITE;
                 break;
         }
@@ -125,22 +125,13 @@ public class RoundedButton extends JButton {
             setForeground(fgColor);
         }
 
-        if (style == Style.GRADIENT && isEnabled()) {
-            GradientPaint gradient = new GradientPaint(
-                0, 0, Theme.GRADIENT_BLUE,
-                getWidth(), getHeight(), Theme.GRADIENT_CYAN
-            );
-            g2.setPaint(gradient);
-            g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), radius, radius));
-        } else {
-            g2.setColor(bg);
-            g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), radius, radius));
-        }
+        g2.setColor(bg);
+        g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), radius * 2, radius * 2));
 
         if (style == Style.OUTLINE) {
             g2.setColor(Theme.PRIMARY);
-            g2.setStroke(new BasicStroke(2f));
-            g2.draw(new RoundRectangle2D.Float(1, 1, getWidth() - 2, getHeight() - 2, radius, radius));
+            g2.setStroke(new BasicStroke(1.25f));
+            g2.draw(new RoundRectangle2D.Float(0.75f, 0.75f, getWidth() - 1.5f, getHeight() - 1.5f, radius * 2, radius * 2));
         }
 
         g2.dispose();

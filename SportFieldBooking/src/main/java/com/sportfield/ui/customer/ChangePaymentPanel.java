@@ -1,17 +1,17 @@
-
 package com.sportfield.ui.customer;
 
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
 import com.sportfield.ui.components.RoundedButton;
 
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.function.Consumer;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 
 public class ChangePaymentPanel extends JPanel {
 
@@ -41,31 +41,23 @@ public class ChangePaymentPanel extends JPanel {
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBorder(new EmptyBorder(30, 36, 30, 36));
 
-       
         // Header
         JPanel headerPanel = new JPanel();
         headerPanel.setOpaque(false);
-        headerPanel.setLayout(
-                new BoxLayout(headerPanel, BoxLayout.Y_AXIS)
-        );
+        headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
         headerPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel icon = new JLabel("💳", SwingConstants.CENTER);
         icon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 42));
         icon.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel title = new JLabel(
-                "Ubah Metode Pembayaran",
-                SwingConstants.CENTER
-        );
+        JLabel title = new JLabel("Ubah Metode Pembayaran", SwingConstants.CENTER);
         title.setFont(new Font("Segoe UI", Font.BOLD, 21));
         title.setForeground(Theme.TEXT_PRIMARY);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel subtitle = new JLabel(
-                "Pilih metode pembayaran yang Anda inginkan",
-                SwingConstants.CENTER
-        );
+        JLabel subtitle =
+                new JLabel("Pilih metode pembayaran yang Anda inginkan", SwingConstants.CENTER);
         subtitle.setFont(Theme.FONT_BODY);
         subtitle.setForeground(Theme.TEXT_SECONDARY);
         subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -78,12 +70,11 @@ public class ChangePaymentPanel extends JPanel {
         headerPanel.add(Box.createVerticalStrut(6));
         headerPanel.add(subtitle);
 
-       headerPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
-       headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        headerPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
+        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         card.add(headerPanel);
         card.add(Box.createVerticalStrut(22));
-
 
         // Separator
         card.add(createSeparator());
@@ -136,11 +127,7 @@ public class ChangePaymentPanel extends JPanel {
         card.add(currentTitle);
         card.add(Box.createVerticalStrut(10));
 
-        card.add(createMethodCard(
-                "Tunai",
-                "Pembayaran dilakukan langsung di kasir.",
-                false
-        ));
+        card.add(createMethodCard("Tunai", "Pembayaran dilakukan langsung di kasir.", false));
 
         card.add(Box.createVerticalStrut(16));
 
@@ -153,47 +140,37 @@ public class ChangePaymentPanel extends JPanel {
         card.add(newTitle);
         card.add(Box.createVerticalStrut(10));
 
-        transferCard = createMethodCard(
-                "Transfer",
-                "Bayar sekarang untuk mengonfirmasi reservasi.",
-                true
-        );
+        transferCard =
+                createMethodCard(
+                        "Transfer (SIMULASI)",
+                        "Konfirmasi simulasi; tidak ada uang yang dikirim ke bank.",
+                        true);
 
-        transferCard.setCursor(
-                Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-        );
+        transferCard.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        transferCard.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                transferSelected = true;
-                updateTransferCard();
-            }
-        });
+        transferCard.addMouseListener(
+                new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        transferSelected = true;
+                        updateTransferCard();
+                    }
+                });
 
         card.add(transferCard);
         card.add(Box.createVerticalStrut(22));
 
         // Buttons
-        JPanel buttonPanel = new JPanel(
-                new GridLayout(1, 2, 12, 0)
-        );
+        JPanel buttonPanel = new JPanel(new GridLayout(1, 2, 12, 0));
 
         buttonPanel.setOpaque(false);
         buttonPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        buttonPanel.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 44)
-        );
+        buttonPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
 
-        RoundedButton backButton = new RoundedButton(
-                "Kembali",
-                RoundedButton.Style.OUTLINE
-        );
+        RoundedButton backButton = new RoundedButton("Kembali", RoundedButton.Style.OUTLINE);
 
-        RoundedButton payButton = new RoundedButton(
-                "Bayar Sekarang",
-                RoundedButton.Style.PRIMARY
-        );
+        RoundedButton payButton =
+                new RoundedButton("Simulasikan Pembayaran", RoundedButton.Style.PRIMARY);
 
         backButton.addActionListener(e -> {
             if (onBack != null) {
@@ -207,18 +184,17 @@ public class ChangePaymentPanel extends JPanel {
                         this,
                         "Silakan pilih metode Pembayaranterlebih dahulu.",
                         "Metode Pembayaran",
-                        JOptionPane.WARNING_MESSAGE
-                );
+                        JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
-            int result = JOptionPane.showConfirmDialog(
-                    this,
-                    "Apakah Anda yakin ingin melanjutkan pembayaran melalui Transfer?",
-                    "Konfirmasi Pembayaran",
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.QUESTION_MESSAGE
-            );
+            int result =
+                    JOptionPane.showConfirmDialog(
+                            this,
+                            "Apakah Anda yakin ingin melanjutkan pembayaran melalui Transfer?",
+                            "Konfirmasi Pembayaran",
+                            JOptionPane.YES_NO_OPTION,
+                            JOptionPane.QUESTION_MESSAGE);
 
             if (result == JOptionPane.YES_OPTION && onConfirm != null) {
                 onConfirm.accept("TRANSFER");
@@ -234,11 +210,7 @@ public class ChangePaymentPanel extends JPanel {
     }
 
     // Membuat baris informasi seperti PaymentPanel
-    private JLabel addRow(
-            JPanel parent,
-            String title,
-            String value
-    ) {
+    private JLabel addRow(JPanel parent, String title, String value) {
         JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -262,24 +234,17 @@ public class ChangePaymentPanel extends JPanel {
     }
 
     // Kartu metode pembayaran
-    private JPanel createMethodCard(
-            String method,
-            String description,
-            boolean selectable
-    ) {
+    private JPanel createMethodCard(String method, String description, boolean selectable) {
         JPanel panel = new JPanel(new BorderLayout(10, 0));
         panel.setBackground(Color.WHITE);
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
 
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(Theme.BORDER, 1, true),
-                new EmptyBorder(12, 14, 12, 14)
-        ));
+        panel.setBorder(
+                BorderFactory.createCompoundBorder(
+                        new LineBorder(Theme.BORDER, 1, true), new EmptyBorder(12, 14, 12, 14)));
 
-        JLabel methodIcon = new JLabel(
-                selectable ? "💳" : "💵"
-        );
+        JLabel methodIcon = new JLabel(selectable ? "[T]" : "[C]");
         methodIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 25));
 
         JPanel textPanel = new JPanel();
@@ -298,9 +263,7 @@ public class ChangePaymentPanel extends JPanel {
         textPanel.add(Box.createVerticalStrut(4));
         textPanel.add(descriptionLabel);
 
-        JLabel statusLabel = new JLabel(
-                selectable ? "Belum dipilih" : "Saat ini"
-        );
+        JLabel statusLabel = new JLabel(selectable ? "Belum dipilih" : "Saat ini");
         statusLabel.setFont(Theme.FONT_SMALL);
         statusLabel.setForeground(Theme.TEXT_SECONDARY);
 
@@ -321,9 +284,7 @@ public class ChangePaymentPanel extends JPanel {
             transferCard.setBorder(
                     BorderFactory.createCompoundBorder(
                             new LineBorder(Theme.PRIMARY, 2, true),
-                            new EmptyBorder(11, 13, 11, 13)
-                    )
-            );
+                            new EmptyBorder(11, 13, 11, 13)));
 
             transferStatusLabel.setText("✓ Dipilih");
             transferStatusLabel.setForeground(Theme.PRIMARY);
@@ -332,9 +293,7 @@ public class ChangePaymentPanel extends JPanel {
             transferCard.setBorder(
                     BorderFactory.createCompoundBorder(
                             new LineBorder(Theme.BORDER, 1, true),
-                            new EmptyBorder(12, 14, 12, 14)
-                    )
-            );
+                            new EmptyBorder(12, 14, 12, 14)));
 
             transferStatusLabel.setText("Belum dipilih");
             transferStatusLabel.setForeground(Theme.TEXT_SECONDARY);
@@ -346,33 +305,23 @@ public class ChangePaymentPanel extends JPanel {
     private JSeparator createSeparator() {
         JSeparator separator = new JSeparator();
         separator.setForeground(Theme.BORDER);
-        separator.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 1)
-        );
+        separator.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
         separator.setAlignmentX(Component.LEFT_ALIGNMENT);
         return separator;
     }
 
     // Public API
     public void setReservationDetails(
-            String id,
-            String field,
-            String date,
-            String time,
-            String currentMethod,
-            double total
-    ) {
+            String id, String field, String date, String time, String currentMethod, long total) {
         idLabel.setText(id);
         fieldLabel.setText(field);
         dateLabel.setText(date);
         timeLabel.setText(time);
-        amountLabel.setText(String.format("Rp %,.0f", total));
+        amountLabel.setText(com.sportfield.ui.DisplayFormat.money(total).replaceFirst("^", "Rp "));
 
         transferSelected = false;
 
-        transferStatusLabel = (JLabel) transferCard.getClientProperty(
-                "statusLabel"
-        );
+        transferStatusLabel = (JLabel) transferCard.getClientProperty("statusLabel");
 
         updateTransferCard();
     }

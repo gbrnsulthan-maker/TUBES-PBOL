@@ -1,11 +1,10 @@
 package com.sportfield.ui.customer;
 
+import com.sportfield.model.*;
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
 import com.sportfield.ui.components.RoundedButton;
 
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.text.NumberFormat;
@@ -16,18 +15,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+
 /**
- * Panel untuk mencari dan memilih slot waktu yang tersedia.
- * Menampilkan filter lapangan/tanggal, grid slot waktu, dan ringkasan reservasi.
+ * Panel untuk mencari dan memilih slot waktu yang tersedia. Menampilkan filter lapangan/tanggal,
+ * grid slot waktu, dan ringkasan reservasi.
  */
 public class SlotSelectionPanel extends JPanel {
 
     // ── Data ──
-    private String[] fieldNames = {};
-    private String[] fieldIds = {};
+    private List<SportField> fields = List.of();
+    private boolean updatingFields;
+
     private boolean[] slotAvailability;
     private final List<Integer> selectedSlots = new ArrayList<>();
-    private double pricePerHour = 0;
+    private long pricePerHour = 0;
     private LocalDate selectedDate = LocalDate.now();
     private YearMonth shownMonth = YearMonth.now();
 
@@ -50,23 +53,25 @@ public class SlotSelectionPanel extends JPanel {
     private final JLabel emptyLabel;
 
     // ── Constants ──
-    private static final int TOTAL_SLOTS = 14; // 08:00 - 22:00
-    private static final int START_HOUR = 8;
+    private int totalSlots = 14; // 08:00 - 22:00
+    private int startHour = 8;
     private static final int MAX_CONSECUTIVE = 3;
-    private static final String[] SLOT_LABELS = new String[TOTAL_SLOTS];
+    private String[] slotLabels = new String[totalSlots];
 
-    static {
-        for (int i = 0; i < TOTAL_SLOTS; i++) {
-            int startH = START_HOUR + i;
+    {
+        for (int i = 0; i < totalSlots; i++) {
+            int startH = startHour + i;
             int endH = startH + 1;
-            SLOT_LABELS[i] = String.format("%02d:00 - %02d:00", startH, endH);
+            slotLabels[i] = String.format("%02d:00 - %02d:00", startH, endH);
         }
     }
 
     public SlotSelectionPanel() {
         setLayout(new BorderLayout());
         setBackground(Theme.BG_MAIN);
-        setBorder(new EmptyBorder(Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG));
+        setBorder(
+                new EmptyBorder(
+                        Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG));
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -98,13 +103,10 @@ public class SlotSelectionPanel extends JPanel {
         // ── Filter Card ──
         CardPanel filterCard = new CardPanel();
         filterCard.setLayout(new BorderLayout());
-        filterCard.setBorder(new EmptyBorder(Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
+        filterCard.setBorder(
+                new EmptyBorder(Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
         filterCard.setAlignmentX(LEFT_ALIGNMENT);
-<<<<<<< HEAD
         filterCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
-=======
-        filterCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
->>>>>>> f39724c (Rapikan tampilan lapangan dan detail)
 
         JPanel filterRow = new JPanel(new FlowLayout(FlowLayout.LEFT, Theme.PADDING_SM, 0));
         filterRow.setOpaque(false);
@@ -112,6 +114,10 @@ public class SlotSelectionPanel extends JPanel {
         // Lapangan combo
         JPanel fieldGroup = createFormGroup("Lapangan");
         fieldCombo = createStyledCombo();
+        fieldCombo.addActionListener(e -> {
+            if (!updatingFields) clearSlots();
+            if (!updatingFields && onSearch != null) onSearch.run();
+        });
         fieldCombo.setPreferredSize(new Dimension(220, 38));
         fieldGroup.add(fieldCombo);
         filterRow.add(fieldGroup);
@@ -120,7 +126,7 @@ public class SlotSelectionPanel extends JPanel {
         searchButton = new RoundedButton("Lihat Jadwal", RoundedButton.Style.SUCCESS);
         searchButton.setPreferredSize(new Dimension(120, 38));
         searchButton.addActionListener(e -> {
-            if (onSearch != null) onSearch.run();
+            if (!updatingFields && onSearch != null) onSearch.run();
         });
 
         JPanel btnWrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -135,7 +141,8 @@ public class SlotSelectionPanel extends JPanel {
 
         CardPanel calendarCard = new CardPanel();
         calendarCard.setLayout(new BorderLayout());
-        calendarCard.setBorder(new EmptyBorder(Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
+        calendarCard.setBorder(
+                new EmptyBorder(Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
         calendarCard.setAlignmentX(LEFT_ALIGNMENT);
         calendarCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 330));
 
@@ -201,7 +208,8 @@ public class SlotSelectionPanel extends JPanel {
         // ── Slot Card ──
         slotCard = new CardPanel();
         slotCard.setLayout(new BorderLayout());
-        slotCard.setBorder(new EmptyBorder(Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
+        slotCard.setBorder(
+                new EmptyBorder(Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
         slotCard.setAlignmentX(LEFT_ALIGNMENT);
         slotCard.setVisible(false);
 
@@ -239,6 +247,7 @@ public class SlotSelectionPanel extends JPanel {
         slotInner.setOpaque(false);
 
         slotTitleLabel.setAlignmentX(LEFT_ALIGNMENT);
+        slotTitleLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         slotGridPanel.setAlignmentX(LEFT_ALIGNMENT);
         bottomPanel.setAlignmentX(LEFT_ALIGNMENT);
 
@@ -262,46 +271,75 @@ public class SlotSelectionPanel extends JPanel {
 
     // ── Public Interface ──
 
-    /**
-     * Mengisi pilihan lapangan pada dropdown.
-     */
-    public void setFieldOptions(String[] fieldNames, String[] fieldIds) {
-        this.fieldNames = fieldNames;
-        this.fieldIds = fieldIds;
+    /** Mengisi pilihan lapangan pada dropdown. */
+    public void setFieldOptions(List<SportField> fields) {
+        String selectedId = getSelectedFieldId();
+        updatingFields = true;
+        this.fields = List.copyOf(fields);
         fieldCombo.removeAllItems();
-        for (String name : fieldNames) {
-            fieldCombo.addItem(name);
-        }
+        for (SportField field : fields) fieldCombo.addItem(field.name());
+        setSelectedFieldId(selectedId);
+        updatingFields = false;
+        clearSlots();
     }
 
-    public void selectField(String fieldId) {
-        for (int i = 0; i < fieldIds.length; i++) {
-            if (fieldIds[i].equals(fieldId)) {
-                fieldCombo.setSelectedIndex(i);
-                if (onSearch != null) onSearch.run();
-                return;
-            }
-        }
+    public void clearSlots() {
+        selectedSlots.clear();
+        slotAvailability = null;
+        slotGridPanel.removeAll();
+        slotCard.setVisible(false);
+        emptyLabel.getParent().setVisible(true);
+        updateSummary();
+    }
+
+    public void setSelectedDate(LocalDate date) {
+        selectedDate = date;
+        shownMonth = YearMonth.from(date);
+        clearSlots();
+        rebuildCalendar();
+    }
+
+    public int getStartHour() {
+        return startHour;
+    }
+
+    public long getPricePerHour() {
+        return pricePerHour;
+    }
+
+    public void selectField(String id) {
+        updatingFields = true;
+        setSelectedFieldId(id);
+        updatingFields = false;
+        if (onSearch != null) onSearch.run();
     }
 
     /**
      * Menampilkan slot yang tersedia untuk lapangan dan tanggal tertentu.
-     * @param fieldName  nama lapangan
-     * @param date       tanggal display string
-     * @param available  array 14 boolean (08:00-22:00), true = tersedia
+     *
+     * @param field lapangan beserta jam operasional terbaru
+     * @param date tanggal yang dipilih
+     * @param available slot per jam mulai dari jam buka, true = tersedia
      */
-    public void setSlots(String fieldName, String date, boolean[] available) {
+    public void setSlots(SportField field, LocalDate date, boolean[] available) {
+        String fieldName = field.name();
+        startHour = field.opening().getHour();
+        totalSlots = available.length;
+        pricePerHour = field.hourlyRate();
+        slotLabels = new String[totalSlots];
+        for (int i = 0; i < totalSlots; i++)
+            slotLabels[i] = String.format("%02d:00 - %02d:00", startHour + i, startHour + i + 1);
         this.slotAvailability = available;
         this.selectedSlots.clear();
 
         slotTitleLabel.setText("Slot Tersedia — " + fieldName + " — " + date);
 
         slotGridPanel.removeAll();
-        for (int i = 0; i < TOTAL_SLOTS; i++) {
+        for (int i = 0; i < totalSlots; i++) {
             final int idx = i;
             if (available != null && i < available.length && available[i]) {
                 // Available slot
-                JButton slotBtn = createSlotButton(SLOT_LABELS[i], true);
+                JButton slotBtn = createSlotButton(slotLabels[i], true);
                 slotBtn.addActionListener(e -> toggleSlot(idx));
                 slotGridPanel.add(slotBtn);
             } else {
@@ -319,34 +357,24 @@ public class SlotSelectionPanel extends JPanel {
         slotGridPanel.repaint();
     }
 
-    /**
-     * Mendapatkan ID lapangan yang dipilih.
-     */
+    /** Mendapatkan ID lapangan yang dipilih. */
     public String getSelectedFieldId() {
-        int idx = fieldCombo.getSelectedIndex();
-        if (idx >= 0 && idx < fieldIds.length) {
-            return fieldIds[idx];
-        }
-        return null;
+        int index = fieldCombo.getSelectedIndex();
+        return index >= 0 && index < fields.size() ? fields.get(index).id() : null;
     }
 
     /** Memilih lapangan berdasarkan ID dari halaman daftar lapangan. */
-    public void setSelectedFieldId(String fieldId) {
-        for (int i = 0; i < fieldIds.length; i++) {
-            if (fieldIds[i].equals(fieldId)) {
+    public void setSelectedFieldId(String id) {
+        for (int i = 0; i < fields.size(); i++)
+            if (fields.get(i).id().equals(id)) {
                 fieldCombo.setSelectedIndex(i);
                 return;
             }
-        }
     }
 
-    /**
-     * Mendapatkan tanggal yang dipilih dari dropdown.
-     */
-    public String getSelectedDate() {
-        Locale locale = new Locale("id", "ID");
-        String month = selectedDate.getMonth().getDisplayName(TextStyle.SHORT, locale);
-        return selectedDate.getDayOfMonth() + " " + month + " " + selectedDate.getYear();
+    /** Mendapatkan tanggal yang dipilih dari dropdown. */
+    public LocalDate getSelectedDate() {
+        return selectedDate;
     }
 
     public String getSelectedFieldName() {
@@ -354,45 +382,26 @@ public class SlotSelectionPanel extends JPanel {
         return selected == null ? "" : selected.toString();
     }
 
-    public String getSelectedTimeRange() {
-        if (selectedSlots.isEmpty()) return "";
-        int first = selectedSlots.get(0);
-        int last = selectedSlots.get(selectedSlots.size() - 1) + 1;
-        return SLOT_LABELS[first].substring(0, 5) + " - " + SLOT_LABELS[last - 1].substring(8, 13);
-    }
-
     public int getSelectedDuration() {
         return selectedSlots.size();
     }
 
-    /**
-     * Mendapatkan indeks slot yang dipilih.
-     */
+    /** Mendapatkan indeks slot yang dipilih. */
     public int[] getSelectedSlotIndices() {
         return selectedSlots.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    /**
-     * Menetapkan callback saat tombol "Cari" ditekan.
-     */
+    /** Menetapkan callback saat tombol "Cari" ditekan. */
     public void setOnSearch(Runnable onSearch) {
         this.onSearch = onSearch;
     }
 
-    /**
-     * Menetapkan callback saat tombol "Buat Reservasi" ditekan.
-     */
+    /** Menetapkan callback saat tombol "Buat Reservasi" ditekan. */
     public void setOnBook(Runnable onBook) {
         this.onBook = onBook;
     }
 
-    /**
-     * Menetapkan harga per jam untuk menampilkan total.
-     */
-    public void setPricePerHour(double price) {
-        this.pricePerHour = price;
-        updateSummary();
-    }
+    /** Menetapkan harga per jam untuk menampilkan total. */
 
     // ── Private Helpers ──
 
@@ -414,9 +423,7 @@ public class SlotSelectionPanel extends JPanel {
         updateSummary();
     }
 
-    /**
-     * Checks whether adding the given index keeps the selection consecutive.
-     */
+    /** Checks whether adding the given index keeps the selection consecutive. */
     private boolean canAddSlot(int index) {
         if (selectedSlots.isEmpty()) return true;
 
@@ -435,7 +442,7 @@ public class SlotSelectionPanel extends JPanel {
 
     private void refreshSlotGrid() {
         Component[] components = slotGridPanel.getComponents();
-        for (int i = 0; i < components.length && i < TOTAL_SLOTS; i++) {
+        for (int i = 0; i < components.length && i < totalSlots; i++) {
             if (components[i] instanceof JButton) {
                 JButton btn = (JButton) components[i];
                 if (!btn.isEnabled()) continue; // booked slot
@@ -443,11 +450,11 @@ public class SlotSelectionPanel extends JPanel {
                 if (selectedSlots.contains(i)) {
                     btn.setBackground(Theme.PRIMARY);
                     btn.setForeground(Theme.TEXT_WHITE);
-                    btn.setText(SLOT_LABELS[i]);
+                    btn.setText(slotLabels[i]);
                 } else {
                     btn.setBackground(Color.WHITE);
                     btn.setForeground(Theme.SUCCESS);
-                    btn.setText(SLOT_LABELS[i]);
+                    btn.setText(slotLabels[i]);
                 }
             }
         }
@@ -461,8 +468,8 @@ public class SlotSelectionPanel extends JPanel {
             bookButton.setEnabled(false);
         } else {
             int duration = selectedSlots.size();
-            double total = duration * pricePerHour;
-            NumberFormat nf = NumberFormat.getInstance(new Locale("id", "ID"));
+            long total = duration * pricePerHour;
+            NumberFormat nf = NumberFormat.getInstance(Locale.forLanguageTag("id-ID"));
             summaryLabel.setText("Durasi: " + duration + " jam | Total: Rp " + nf.format(total));
             summaryLabel.setForeground(Theme.TEXT_PRIMARY);
             summaryLabel.setFont(Theme.FONT_HEADING);
@@ -471,13 +478,16 @@ public class SlotSelectionPanel extends JPanel {
     }
 
     private void rebuildCalendar() {
-        Locale locale = new Locale("id", "ID");
+        Locale locale = Locale.forLanguageTag("id-ID");
         String month = shownMonth.getMonth().getDisplayName(TextStyle.FULL, locale);
-        monthLabel.setText(month.substring(0, 1).toUpperCase(locale) + month.substring(1)
-                + " " + shownMonth.getYear());
+        monthLabel.setText(
+                month.substring(0, 1).toUpperCase(locale)
+                        + month.substring(1)
+                        + " "
+                        + shownMonth.getYear());
         dayGrid.removeAll();
 
-        for (String day : new String[]{"Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"}) {
+        for (String day : new String[] {"Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"}) {
             JLabel label = new JLabel(day, SwingConstants.CENTER);
             label.setFont(Theme.FONT_SMALL.deriveFont(Font.BOLD));
             label.setForeground(Theme.TEXT_SECONDARY);
@@ -496,38 +506,45 @@ public class SlotSelectionPanel extends JPanel {
             boolean enabled = inMonth && !day.isBefore(today);
             boolean selected = day != null && day.equals(selectedDate);
 
-            JButton dayButton = new JButton(inMonth ? String.valueOf(dayNumber) : "") {
-                @Override
-                protected void paintComponent(Graphics g) {
-                    Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    if (selected) {
-                        g2.setColor(new Color(105, 190, 75));
-                        g2.fillRoundRect(2, 2, getWidth() - 4, getHeight() - 4, 12, 12);
-                    } else if (getModel().isRollover() && isEnabled()) {
-                        g2.setColor(new Color(239, 248, 235));
-                        g2.fillRoundRect(2, 2, getWidth() - 4, getHeight() - 4, 12, 12);
-                    }
-                    g2.dispose();
-                    super.paintComponent(g);
-                }
-            };
+            JButton dayButton =
+                    new JButton(inMonth ? String.valueOf(dayNumber) : "") {
+                        @Override
+                        protected void paintComponent(Graphics g) {
+                            Graphics2D g2 = (Graphics2D) g.create();
+                            g2.setRenderingHint(
+                                    RenderingHints.KEY_ANTIALIASING,
+                                    RenderingHints.VALUE_ANTIALIAS_ON);
+                            if (selected) {
+                                g2.setColor(new Color(105, 190, 75));
+                                g2.fillRoundRect(2, 2, getWidth() - 4, getHeight() - 4, 12, 12);
+                            } else if (getModel().isRollover() && isEnabled()) {
+                                g2.setColor(new Color(239, 248, 235));
+                                g2.fillRoundRect(2, 2, getWidth() - 4, getHeight() - 4, 12, 12);
+                            }
+                            g2.dispose();
+                            super.paintComponent(g);
+                        }
+                    };
             dayButton.setFont(Theme.FONT_BODY.deriveFont(selected ? Font.BOLD : Font.PLAIN));
-            dayButton.setForeground(selected ? Color.WHITE
-                    : enabled ? Theme.TEXT_PRIMARY : new Color(190, 194, 200));
+            dayButton.setForeground(
+                    selected
+                            ? Color.WHITE
+                            : enabled ? Theme.TEXT_PRIMARY : new Color(190, 194, 200));
             dayButton.setEnabled(enabled);
             dayButton.setOpaque(false);
             dayButton.setContentAreaFilled(false);
             dayButton.setBorderPainted(false);
             dayButton.setFocusPainted(false);
-            dayButton.setCursor(enabled ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-                    : Cursor.getDefaultCursor());
+            dayButton.setCursor(
+                    enabled
+                            ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                            : Cursor.getDefaultCursor());
             if (enabled) {
                 dayButton.addActionListener(e -> {
                     selectedDate = day;
                     selectedSlots.clear();
                     rebuildCalendar();
-                    if (onSearch != null) onSearch.run();
+                    if (!updatingFields && onSearch != null) onSearch.run();
                 });
             }
             dayGrid.add(dayButton);
@@ -537,34 +554,42 @@ public class SlotSelectionPanel extends JPanel {
     }
 
     private JButton createSlotButton(String text, boolean available) {
-        JButton btn = new JButton(text) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        JButton btn =
+                new JButton(text) {
+                    @Override
+                    protected void paintComponent(Graphics g) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(
+                                RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                int r = 10;
-                if (!isEnabled()) {
-                    // Booked — gray
-                    g2.setColor(new Color(243, 244, 246));
-                    g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), r, r));
-                } else {
-                    g2.setColor(getBackground());
-                    g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), r, r));
+                        int r = 10;
+                        if (!isEnabled()) {
+                            // Booked — gray
+                            g2.setColor(new Color(243, 244, 246));
+                            g2.fill(
+                                    new RoundRectangle2D.Float(
+                                            0, 0, getWidth(), getHeight(), r, r));
+                        } else {
+                            g2.setColor(getBackground());
+                            g2.fill(
+                                    new RoundRectangle2D.Float(
+                                            0, 0, getWidth(), getHeight(), r, r));
 
-                    // Border
-                    if (getBackground().equals(Color.WHITE)) {
-                        g2.setColor(Theme.SUCCESS);
-                    } else {
-                        g2.setColor(Theme.PRIMARY);
+                            // Border
+                            if (getBackground().equals(Color.WHITE)) {
+                                g2.setColor(Theme.SUCCESS);
+                            } else {
+                                g2.setColor(Theme.PRIMARY);
+                            }
+                            g2.setStroke(new BasicStroke(1.5f));
+                            g2.draw(
+                                    new RoundRectangle2D.Float(
+                                            1, 1, getWidth() - 2, getHeight() - 2, r, r));
+                        }
+                        g2.dispose();
+                        super.paintComponent(g);
                     }
-                    g2.setStroke(new BasicStroke(1.5f));
-                    g2.draw(new RoundRectangle2D.Float(1, 1, getWidth() - 2, getHeight() - 2, r, r));
-                }
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
+                };
         btn.setFont(Theme.FONT_BUTTON);
         btn.setFocusPainted(false);
         btn.setBorderPainted(false);
@@ -604,11 +629,10 @@ public class SlotSelectionPanel extends JPanel {
         combo.setFont(Theme.FONT_BODY);
         combo.setBackground(Color.WHITE);
         combo.setForeground(Theme.TEXT_PRIMARY);
-        combo.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BORDER, 1),
-                new EmptyBorder(4, 8, 4, 8)
-        ));
+        combo.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(Theme.BORDER, 1),
+                        new EmptyBorder(4, 8, 4, 8)));
         return combo;
     }
-
 }

@@ -1,13 +1,13 @@
 package com.sportfield;
 
 import com.formdev.flatlaf.FlatLightLaf;
+import com.sportfield.database.*;
+import com.sportfield.service.*;
 import com.sportfield.ui.MainFrame;
 
 import javax.swing.*;
 
-/**
- * Entry point aplikasi SportField Booking.
- */
+/** Entry point aplikasi SportField Booking. */
 public class Main {
 
     public static void main(String[] args) {
@@ -24,9 +24,23 @@ public class Main {
             System.err.println("FlatLaf gagal dimuat, menggunakan default: " + e.getMessage());
         }
 
-        // Launch UI on EDT
+        Database database = new Database(AppPaths.dataDirectory());
+        try {
+            database.initialize();
+            new AuthService(database).createInitialAdmin();
+            new FieldService(database).seedFields();
+            com.sportfield.ui.components.PhotoCarouselPanel.preload();
+            if (Boolean.getBoolean("sportfield.demo")) {
+                DemoData.seedIfEmpty(database);
+            }
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(
+                    null, e.getMessage(), "Startup gagal", JOptionPane.ERROR_MESSAGE);
+            System.exit(1);
+        }
         SwingUtilities.invokeLater(() -> {
-            MainFrame frame = new MainFrame();
+            MainFrame frame = new MainFrame(database);
             frame.setVisible(true);
         });
     }

@@ -1,10 +1,22 @@
 package com.sportfield.ui.admin;
 
+import com.sportfield.model.*;
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
 import com.sportfield.ui.components.FieldVisuals;
 import com.sportfield.ui.components.RoundedButton;
 import com.sportfield.ui.components.RoundedTextField;
+
+import java.awt.*;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+import java.util.function.Consumer;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -14,30 +26,17 @@ import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
-import java.awt.*;
-import java.awt.datatransfer.DataFlavor;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.geom.RoundRectangle2D;
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.IOException;
-import java.text.NumberFormat;
-import java.util.List;
-import java.util.Locale;
-import java.util.function.Consumer;
 
 /**
  * Panel "Tambah Lapangan" (F10), juga dipakai untuk mode Edit.
  *
- * Isian: nama lapangan, jenis olahraga, harga per jam, status lapangan, dan foto lapangan.
- * Saat Simpan ditekan dan semua isian valid, callback onSave menerima data lapangan
- * dengan format yang sama dengan {@link ManageFieldPanel}:
- * [id, nama, jenis, tarif, jamBuka, jamTutup, status, fotoPath]
- * Id kosong berarti lapangan baru.
+ * <p>Isian: nama lapangan, jenis olahraga, harga per jam, status lapangan, dan foto lapangan. Saat
+ * Simpan ditekan dan semua isian valid, callback onSave menerima data lapangan dengan format yang
+ * sama dengan {@link ManageFieldPanel}: [id, nama, jenis, tarif, jamBuka, jamTutup, status,
+ * fotoPath] Id kosong berarti lapangan baru.
  *
- * Panel tidak menyimpan data sendiri. Penyimpanan dilakukan oleh pemanggil
- * (nanti lewat FieldService).
+ * <p>Panel tidak menyimpan data sendiri. Penyimpanan dilakukan oleh pemanggil (nanti lewat
+ * FieldService).
  */
 public class AddFieldPanel extends JPanel {
 
@@ -62,19 +61,21 @@ public class AddFieldPanel extends JPanel {
     private final JLabel errFoto = errorLabel();
 
     private String editingId = null;
+    private String description = "";
     private String jamBuka = "08:00";
     private String jamTutup = "22:00";
     private String fotoPath = "";
 
-    private Consumer<String[]> onSave;
+    private Consumer<SportField> onSave;
     private Runnable onCancel;
     private java.util.function.BiPredicate<String, String> nameTaken;
 
     public AddFieldPanel() {
         setLayout(new BorderLayout());
         setBackground(Theme.BG_MAIN);
-        setBorder(BorderFactory.createEmptyBorder(
-            Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG));
+        setBorder(
+                BorderFactory.createEmptyBorder(
+                        Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG));
         buildUI();
         prepareNew();
     }
@@ -227,26 +228,29 @@ public class AddFieldPanel extends JPanel {
         photoPreview.setPreferredSize(new Dimension(340, 214));
         photoPreview.setMinimumSize(new Dimension(220, 150));
         photoPreview.setMaximumSize(new Dimension(Integer.MAX_VALUE, 240));
-        photoPreview.setTransferHandler(new TransferHandler() {
-            @Override
-            public boolean canImport(TransferSupport support) {
-                return support.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
-            }
+        photoPreview.setTransferHandler(
+                new TransferHandler() {
+                    @Override
+                    public boolean canImport(TransferSupport support) {
+                        return support.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
+                    }
 
-            @Override
-            @SuppressWarnings("unchecked")
-            public boolean importData(TransferSupport support) {
-                if (!canImport(support)) return false;
-                try {
-                    List<File> files = (List<File>) support.getTransferable()
-                        .getTransferData(DataFlavor.javaFileListFlavor);
-                    if (!files.isEmpty()) acceptPhoto(files.get(0));
-                    return true;
-                } catch (Exception ex) {
-                    return false;
-                }
-            }
-        });
+                    @Override
+                    @SuppressWarnings("unchecked")
+                    public boolean importData(TransferSupport support) {
+                        if (!canImport(support)) return false;
+                        try {
+                            List<File> files =
+                                    (List<File>)
+                                            support.getTransferable()
+                                                    .getTransferData(DataFlavor.javaFileListFlavor);
+                            if (!files.isEmpty()) acceptPhoto(files.get(0));
+                            return true;
+                        } catch (Exception ex) {
+                            return false;
+                        }
+                    }
+                });
         col.add(photoPreview);
         col.add(Box.createVerticalStrut(10));
 
@@ -255,7 +259,10 @@ public class AddFieldPanel extends JPanel {
         pick.addActionListener(e -> choosePhoto());
         RoundedButton remove = new RoundedButton("Hapus Foto", RoundedButton.Style.OUTLINE);
         remove.setPreferredSize(new Dimension(120, 36));
-        remove.addActionListener(e -> { setPhoto(""); errFoto.setText(" "); });
+        remove.addActionListener(e -> {
+            setPhoto("");
+            errFoto.setText(" ");
+        });
 
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         row.setOpaque(false);
@@ -267,7 +274,10 @@ public class AddFieldPanel extends JPanel {
         col.add(row);
 
         col.add(errFoto);
-        JLabel hint = new JLabel("JPG atau PNG, maksimal 2 MB. Tanpa foto, kartu memakai warna sesuai jenis olahraga.");
+        JLabel hint =
+                new JLabel(
+                        "JPG atau PNG, maksimal 2 MB. Tanpa foto, kartu memakai warna sesuai jenis"
+                            + " olahraga.");
         hint.setFont(Theme.FONT_SMALL);
         hint.setForeground(Theme.TEXT_SECONDARY);
         hint.setAlignmentX(LEFT_ALIGNMENT);
@@ -310,6 +320,7 @@ public class AddFieldPanel extends JPanel {
     /** Menyiapkan form kosong untuk lapangan baru. */
     public void prepareNew() {
         editingId = null;
+        description = "";
         jamBuka = "08:00";
         jamTutup = "22:00";
         titleLabel.setText("Tambah Lapangan");
@@ -326,39 +337,34 @@ public class AddFieldPanel extends JPanel {
     }
 
     /** Menyiapkan form berisi data lapangan yang ada. Jenis tidak bisa diubah (F10-R03). */
-    public void prepareEdit(String[] row) {
+    public void prepareEdit(SportField field) {
         prepareNew();
-        editingId = value(row, ManageFieldPanel.F_ID);
-        jamBuka = valueOr(row, ManageFieldPanel.F_BUKA, "08:00");
-        jamTutup = valueOr(row, ManageFieldPanel.F_TUTUP, "22:00");
-
+        editingId = field.id();
+        description = field.description();
+        jamBuka = field.opening().toString();
+        jamTutup = field.closing().toString();
         titleLabel.setText("Edit Lapangan");
-        subtitleLabel.setText("Ubah data lapangan. Jenis olahraga tidak bisa diubah.");
         saveBtn.setText("Simpan Perubahan");
-
-        namaField.setText(value(row, ManageFieldPanel.F_NAMA));
-        hargaField.setText(value(row, ManageFieldPanel.F_TARIF).replaceAll("\\D", ""));
-
-        String jenis = value(row, ManageFieldPanel.F_JENIS);
-        for (int i = 1; i < jenisCombo.getItemCount(); i++) {
-            if (jenisCombo.getItemAt(i).equalsIgnoreCase(jenis)) jenisCombo.setSelectedIndex(i);
-        }
+        namaField.setText(field.name());
+        hargaField.setText(Long.toString(field.hourlyRate()));
+        jenisCombo.setSelectedItem(field.type().name());
         jenisCombo.setEnabled(false);
-
-        boolean ok = ManageFieldPanel.STATUS_TERSEDIA.equals(
-            ManageFieldPanel.normalizeStatus(value(row, ManageFieldPanel.F_STATUS)));
-        rbTersedia.setSelected(ok);
-        rbTidak.setSelected(!ok);
-
-        setPhoto(value(row, ManageFieldPanel.F_FOTO));
+        rbTersedia.setSelected(field.active());
+        rbTidak.setSelected(!field.active());
+        setPhoto(field.photoPath());
     }
 
-    public void setOnSave(Consumer<String[]> onSave) { this.onSave = onSave; }
-    public void setOnCancel(Runnable onCancel) { this.onCancel = onCancel; }
+    public void setOnSave(Consumer<SportField> onSave) {
+        this.onSave = onSave;
+    }
+
+    public void setOnCancel(Runnable onCancel) {
+        this.onCancel = onCancel;
+    }
 
     /**
-     * Opsional: pengecekan nama ganda. Predikat menerima (nama, idYangDiedit) dan
-     * mengembalikan true jika nama sudah dipakai lapangan lain.
+     * Opsional: pengecekan nama ganda. Predikat menerima (nama, idYangDiedit) dan mengembalikan
+     * true jika nama sudah dipakai lapangan lain.
      */
     public void setNameTakenCheck(java.util.function.BiPredicate<String, String> check) {
         this.nameTaken = check;
@@ -374,23 +380,22 @@ public class AddFieldPanel extends JPanel {
 
     private void save() {
         if (!validateForm()) return;
-
-        String jenis = JENIS[jenisCombo.getSelectedIndex() - 1];
-        String status = rbTersedia.isSelected()
-            ? ManageFieldPanel.STATUS_TERSEDIA : ManageFieldPanel.STATUS_TIDAK;
-        long harga = Long.parseLong(hargaField.getText().trim());
-
-        String[] row = new String[8];
-        row[ManageFieldPanel.F_ID] = editingId == null ? "" : editingId;
-        row[ManageFieldPanel.F_NAMA] = namaField.getText().trim();
-        row[ManageFieldPanel.F_JENIS] = jenis;
-        row[ManageFieldPanel.F_TARIF] = NumberFormat.getInstance(Locale.forLanguageTag("id-ID")).format(harga);
-        row[ManageFieldPanel.F_BUKA] = jamBuka;
-        row[ManageFieldPanel.F_TUTUP] = jamTutup;
-        row[ManageFieldPanel.F_STATUS] = status;
-        row[ManageFieldPanel.F_FOTO] = fotoPath;
-
-        if (onSave != null) onSave.accept(row);
+        try {
+            SportField field =
+                    new SportField(
+                            editingId,
+                            namaField.getText().trim(),
+                            SportField.SportType.valueOf(JENIS[jenisCombo.getSelectedIndex() - 1]),
+                            Long.parseLong(hargaField.getText().trim()),
+                            java.time.LocalTime.parse(jamBuka),
+                            java.time.LocalTime.parse(jamTutup),
+                            rbTersedia.isSelected(),
+                            description,
+                            fotoPath);
+            if (onSave != null) onSave.accept(field);
+        } catch (IllegalArgumentException e) {
+            errHarga.setText(e.getMessage());
+        }
     }
 
     private boolean validateForm() {
@@ -417,7 +422,10 @@ public class AddFieldPanel extends JPanel {
         String hargaText = hargaField.getText().trim();
         long harga = 0;
         if (!hargaText.isEmpty()) {
-            try { harga = Long.parseLong(hargaText); } catch (NumberFormatException ignored) { }
+            try {
+                harga = Long.parseLong(hargaText);
+            } catch (NumberFormatException ignored) {
+            }
         }
         if (harga <= 0) {
             errHarga.setText("Tarif per jam harus lebih dari Rp 0.");
@@ -441,7 +449,8 @@ public class AddFieldPanel extends JPanel {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Pilih foto lapangan");
         chooser.setAcceptAllFileFilterUsed(false);
-        chooser.setFileFilter(new FileNameExtensionFilter("Gambar (JPG, PNG)", "jpg", "jpeg", "png"));
+        chooser.setFileFilter(
+                new FileNameExtensionFilter("Gambar (JPG, PNG)", "jpg", "jpeg", "png"));
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             acceptPhoto(chooser.getSelectedFile());
         }
@@ -478,15 +487,6 @@ public class AddFieldPanel extends JPanel {
     // ════════════════════════════════════════
     //  Helper UI
     // ════════════════════════════════════════
-
-    private static String value(String[] row, int i) {
-        return row != null && i < row.length && row[i] != null ? row[i] : "";
-    }
-
-    private static String valueOr(String[] row, int i, String def) {
-        String v = value(row, i);
-        return v.isEmpty() ? def : v;
-    }
 
     private static JLabel fieldLabel(String text) {
         JLabel lbl = new JLabel(text);
@@ -526,16 +526,23 @@ public class AddFieldPanel extends JPanel {
     private static class DigitsOnlyFilter extends DocumentFilter {
         private final int maxLength;
 
-        DigitsOnlyFilter(int maxLength) { this.maxLength = maxLength; }
+        DigitsOnlyFilter(int maxLength) {
+            this.maxLength = maxLength;
+        }
 
         @Override
-        public void insertString(FilterBypass fb, int offset, String s, AttributeSet a) throws BadLocationException {
+        public void insertString(FilterBypass fb, int offset, String s, AttributeSet a)
+                throws BadLocationException {
             replace(fb, offset, 0, s, a);
         }
 
         @Override
-        public void replace(FilterBypass fb, int offset, int length, String s, AttributeSet a) throws BadLocationException {
-            if (s == null) { super.replace(fb, offset, length, s, a); return; }
+        public void replace(FilterBypass fb, int offset, int length, String s, AttributeSet a)
+                throws BadLocationException {
+            if (s == null) {
+                super.replace(fb, offset, length, s, a);
+                return;
+            }
             String clean = s.replaceAll("\\D", "");
             int room = maxLength - (fb.getDocument().getLength() - length);
             if (room <= 0) return;
@@ -555,11 +562,25 @@ public class AddFieldPanel extends JPanel {
         PhotoPreview() {
             setOpaque(false);
             setCursor(new Cursor(Cursor.HAND_CURSOR));
-            addMouseListener(new MouseAdapter() {
-                @Override public void mouseClicked(MouseEvent e) { choosePhoto(); }
-                @Override public void mouseEntered(MouseEvent e) { hover = true; repaint(); }
-                @Override public void mouseExited(MouseEvent e) { hover = false; repaint(); }
-            });
+            addMouseListener(
+                    new MouseAdapter() {
+                        @Override
+                        public void mouseClicked(MouseEvent e) {
+                            choosePhoto();
+                        }
+
+                        @Override
+                        public void mouseEntered(MouseEvent e) {
+                            hover = true;
+                            repaint();
+                        }
+
+                        @Override
+                        public void mouseExited(MouseEvent e) {
+                            hover = false;
+                            repaint();
+                        }
+                    });
         }
 
         void setPath(String path) {
@@ -572,7 +593,8 @@ public class AddFieldPanel extends JPanel {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setRenderingHint(
+                    RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int w = getWidth();
             int h = getHeight();
             int arc = 20;
@@ -591,13 +613,19 @@ public class AddFieldPanel extends JPanel {
                 g2.setColor(hover ? Theme.PRIMARY_LIGHT : new Color(243, 244, 246));
                 g2.fill(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, arc, arc));
                 g2.setColor(hover ? Theme.PRIMARY : new Color(156, 163, 175));
-                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
-                    0, new float[]{6f, 5f}, 0));
+                g2.setStroke(
+                        new BasicStroke(
+                                1.5f,
+                                BasicStroke.CAP_ROUND,
+                                BasicStroke.JOIN_ROUND,
+                                0,
+                                new float[] {6f, 5f},
+                                0));
                 g2.draw(new RoundRectangle2D.Float(1, 1, w - 3, h - 3, arc, arc));
 
                 g2.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 38));
                 FontMetrics fm = g2.getFontMetrics();
-                String icon = "📷";
+                String icon = "FOTO";
                 int cy = h / 2 - 14;
                 g2.setColor(Theme.TEXT_SECONDARY);
                 g2.drawString(icon, (w - fm.stringWidth(icon)) / 2, cy);

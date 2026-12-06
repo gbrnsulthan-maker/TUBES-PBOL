@@ -1,32 +1,34 @@
-
 package com.sportfield.ui.customer;
 
+import com.sportfield.model.*;
+import com.sportfield.ui.DisplayFormat;
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
 import com.sportfield.ui.components.RoundedButton;
 
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
-import java.util.function.Consumer;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
 /**
- * Panel untuk menampilkan riwayat reservasi pengguna.
- * Setiap reservasi ditampilkan sebagai card dengan badge status, detail, dan tombol aksi.
+ * Panel untuk menampilkan riwayat reservasi pengguna. Setiap reservasi ditampilkan sebagai card
+ * dengan badge status, detail, dan tombol aksi.
  */
 public class HistoryPanel extends JPanel {
 
     // ── Data ──
-    private String[][] reservations;
+    private List<Reservation> reservations;
 
     // ── Callbacks ──
     private Consumer<String> onPayAction;
     private Consumer<String> onCancelAction;
+    private Consumer<String> onReceiptAction;
 
     // ── UI Components ──
     private final JComboBox<String> sortCombo;
@@ -45,7 +47,9 @@ public class HistoryPanel extends JPanel {
     public HistoryPanel() {
         setLayout(new BorderLayout());
         setBackground(Theme.BG_MAIN);
-        setBorder(new EmptyBorder(Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG));
+        setBorder(
+                new EmptyBorder(
+                        Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG, Theme.PADDING_LG));
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -77,7 +81,8 @@ public class HistoryPanel extends JPanel {
         // ── Filter Card ──
         CardPanel filterCard = new CardPanel();
         filterCard.setLayout(new BorderLayout());
-        filterCard.setBorder(new EmptyBorder(Theme.PADDING_SM, Theme.PADDING, Theme.PADDING_SM, Theme.PADDING));
+        filterCard.setBorder(
+                new EmptyBorder(Theme.PADDING_SM, Theme.PADDING, Theme.PADDING_SM, Theme.PADDING));
         filterCard.setAlignmentX(LEFT_ALIGNMENT);
         filterCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
 
@@ -109,6 +114,7 @@ public class HistoryPanel extends JPanel {
         filterCombo.addItem("Dikonfirmasi");
         filterCombo.addItem("Selesai");
         filterCombo.addItem("Dibatalkan");
+        filterCombo.addItem("Kedaluwarsa");
         filterCombo.setPreferredSize(new Dimension(200, 36));
         filterRow.add(filterCombo);
 
@@ -165,7 +171,7 @@ public class HistoryPanel extends JPanel {
 
     // ── Public Interface ──
 
-    public void setReservations(String[][] data) {
+    public void setReservations(List<Reservation> data) {
         this.reservations = data;
         rebuildList();
     }
@@ -178,31 +184,38 @@ public class HistoryPanel extends JPanel {
         this.onCancelAction = onCancel;
     }
 
+    public void setOnReceiptAction(Consumer<String> onReceipt) {
+        this.onReceiptAction = onReceipt;
+    }
+
     // ── Private Helpers ──
 
     private void rebuildList() {
         listPanel.removeAll();
 
-        if (reservations == null || reservations.length == 0) {
+        if (reservations == null || reservations.size() == 0) {
             emptyCard.setVisible(true);
             listPanel.revalidate();
             listPanel.repaint();
             return;
         }
 
-        List<String[]> visibleRows = new ArrayList<>();
+        List<Reservation> visibleRows = new ArrayList<>();
         String filter = String.valueOf(filterCombo.getSelectedItem());
 
-        for (String[] row : reservations) {
-            if (row == null || row.length < 7) continue;
+        for (Reservation row : reservations) {
 
-            String status = row[6];
+            String status = row.displayStatus().name();
 
-            boolean matches = "Semua Status".equals(filter)
-                    || ("Menunggu Pembayaran".equals(filter) && STATUS_MENUNGGU.equalsIgnoreCase(status))
-                    || ("Dikonfirmasi".equals(filter) && STATUS_DIKONFIRMASI.equalsIgnoreCase(status))
-                    || ("Selesai".equals(filter) && STATUS_SELESAI.equalsIgnoreCase(status))
-                    || ("Dibatalkan".equals(filter) && STATUS_DIBATALKAN.equalsIgnoreCase(status));
+            boolean matches =
+                    "Semua Status".equals(filter)
+                            || ("Menunggu Pembayaran".equals(filter)
+                                    && STATUS_MENUNGGU.equalsIgnoreCase(status))
+                            || ("Dikonfirmasi".equals(filter)
+                                    && STATUS_DIKONFIRMASI.equalsIgnoreCase(status))
+                            || ("Selesai".equals(filter) && STATUS_SELESAI.equalsIgnoreCase(status))
+                            || ("Dibatalkan".equals(filter)
+                                    && STATUS_DIBATALKAN.equalsIgnoreCase(status));
 
             if (matches) visibleRows.add(row);
         }
@@ -212,16 +225,17 @@ public class HistoryPanel extends JPanel {
         if ("Terlama".equals(sort)) {
             // Urutan asli merupakan urutan pembuatan.
         } else if ("Status".equals(sort)) {
-            visibleRows.sort(Comparator.comparing(row -> row[6]));
+            visibleRows.sort(Comparator.comparing(row -> row.displayStatus().name()));
         } else {
             java.util.Collections.reverse(visibleRows);
         }
 
         if (visibleRows.isEmpty()) {
             emptyCard.setVisible(true);
-            emptyLabel.setText(reservations.length == 0
-                    ? "Belum ada riwayat reservasi."
-                    : "Tidak ada reservasi untuk status ini.");
+            emptyLabel.setText(
+                    reservations.size() == 0
+                            ? "Belum ada riwayat reservasi."
+                            : "Tidak ada reservasi untuk status ini.");
 
             listPanel.revalidate();
             listPanel.repaint();
@@ -230,27 +244,27 @@ public class HistoryPanel extends JPanel {
 
         emptyCard.setVisible(false);
 
-        for (String[] row : visibleRows) {
-            if (row.length < 7) continue;
+        for (Reservation row : visibleRows) {
 
-            String id = row[0];
-            String fieldName = row[1];
-            String date = row[2];
-            String time = row[3];
-            String duration = row[4];
-            String totalPrice = row[5];
-            String status = row[6];
+            String id = row.id();
+            String fieldName = row.fieldName();
+            String date = DisplayFormat.date(row.date());
+            String time = row.start() + " - " + row.end();
+            String duration = Integer.toString(row.duration());
+            String totalPrice = DisplayFormat.money(row.total());
+            String status = row.displayStatus().name();
 
             CardPanel card = new CardPanel();
-            card.setLayout(new BorderLayout(Theme.PADDING, 0));
-            card.setBorder(new EmptyBorder(Theme.PADDING, Theme.PADDING, Theme.PADDING, Theme.PADDING));
+            card.setLayout(new BorderLayout(Theme.PADDING, 10));
+            card.setBorder(
+                    new EmptyBorder(16, 18, 16, 18));
             card.setAlignmentX(LEFT_ALIGNMENT);
-            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 130));
+            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 155));
 
             // ── Left: Status Badge ──
             JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             leftPanel.setOpaque(false);
-            leftPanel.setPreferredSize(new Dimension(160, 40));
+            leftPanel.setPreferredSize(new Dimension(150, 32));
 
             JLabel badge = createStatusBadge(status);
             leftPanel.add(badge);
@@ -260,7 +274,7 @@ public class HistoryPanel extends JPanel {
             centerPanel.setLayout(new BoxLayout(centerPanel, BoxLayout.Y_AXIS));
             centerPanel.setOpaque(false);
 
-            JLabel idLabel = new JLabel("ID Reservasi: " + id);
+            JLabel idLabel = new JLabel("ID: " + id);
             idLabel.setFont(Theme.FONT_SMALL);
             idLabel.setForeground(Theme.TEXT_SECONDARY);
             idLabel.setAlignmentX(LEFT_ALIGNMENT);
@@ -274,14 +288,23 @@ public class HistoryPanel extends JPanel {
             dateTimeLabel.setFont(Theme.FONT_BODY);
             dateTimeLabel.setForeground(Theme.TEXT_SECONDARY);
             dateTimeLabel.setAlignmentX(LEFT_ALIGNMENT);
-            dateTimeLabel.setBorder(new EmptyBorder(4, 0, 2, 0));
+            dateTimeLabel.setBorder(new EmptyBorder(3, 0, 2, 0));
 
-            String paymentStatus = row.length > 7 ? row[7] : "-";
+            String paymentStatus =
+                    switch (row.payment().status()) {
+                        case BELUM_DIBAYAR -> "Belum Dibayar";
+                        case LUNAS -> "Lunas";
+                        case DIBATALKAN -> "Dibatalkan";
+                    };
 
-            JLabel detailLabel = new JLabel(
-                    "Durasi: " + duration + " jam  |  Total: Rp " + totalPrice
-                    + "  |  Pembayaran: " + paymentStatus
-            );
+            JLabel detailLabel =
+                    new JLabel(
+                            "Durasi: "
+                                    + duration
+                                    + " jam  |  Total: Rp "
+                                    + totalPrice
+                                    + "  |  Pembayaran: "
+                                    + paymentStatus);
             detailLabel.setFont(Theme.FONT_SMALL);
             detailLabel.setForeground(Theme.TEXT_SECONDARY);
             detailLabel.setAlignmentX(LEFT_ALIGNMENT);
@@ -291,40 +314,38 @@ public class HistoryPanel extends JPanel {
             centerPanel.add(dateTimeLabel);
             centerPanel.add(detailLabel);
 
-            // ── Right: Action Buttons ──
-            JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-            rightPanel.setOpaque(false);
+            // ── Bottom-Right: Action Buttons (tidak overflow) ──
+            JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+            actionPanel.setOpaque(false);
+
+            RoundedButton receiptBtn =
+                    new RoundedButton("Lihat Bukti", RoundedButton.Style.OUTLINE);
+            receiptBtn.setPreferredSize(new Dimension(115, 34));
+            receiptBtn.addActionListener(e -> {
+                if (onReceiptAction != null) onReceiptAction.accept(id);
+            });
+            actionPanel.add(receiptBtn);
 
             if (STATUS_MENUNGGU.equalsIgnoreCase(status)) {
-                RoundedButton changeMethodBtn = new RoundedButton(
-                        "Ubah Metode Pembayaran",
-                        RoundedButton.Style.PRIMARY
-                );
-                changeMethodBtn.setPreferredSize(new Dimension(190, 36));
+                RoundedButton changeMethodBtn =
+                        new RoundedButton("Ubah Pembayaran", RoundedButton.Style.PRIMARY);
+                changeMethodBtn.setPreferredSize(new Dimension(155, 34));
                 changeMethodBtn.addActionListener(e -> {
                     if (onPayAction != null) onPayAction.accept(id);
                 });
-                rightPanel.add(changeMethodBtn);
+                actionPanel.add(changeMethodBtn);
 
                 RoundedButton cancelBtn = new RoundedButton("Batalkan", RoundedButton.Style.DANGER);
-                cancelBtn.setPreferredSize(new Dimension(110, 36));
+                cancelBtn.setPreferredSize(new Dimension(105, 34));
                 cancelBtn.addActionListener(e -> {
                     if (onCancelAction != null) onCancelAction.accept(id);
                 });
-                rightPanel.add(cancelBtn);
-
-            } else if (STATUS_DIKONFIRMASI.equalsIgnoreCase(status)) {
-                RoundedButton cancelBtn = new RoundedButton("Batalkan", RoundedButton.Style.DANGER);
-                cancelBtn.setPreferredSize(new Dimension(110, 36));
-                cancelBtn.addActionListener(e -> {
-                    if (onCancelAction != null) onCancelAction.accept(id);
-                });
-                rightPanel.add(cancelBtn);
+                actionPanel.add(cancelBtn);
             }
 
             card.add(leftPanel, BorderLayout.WEST);
             card.add(centerPanel, BorderLayout.CENTER);
-            card.add(rightPanel, BorderLayout.EAST);
+            card.add(actionPanel, BorderLayout.SOUTH);
 
             listPanel.add(card);
             listPanel.add(Box.createVerticalStrut(Theme.PADDING_SM));
@@ -334,9 +355,7 @@ public class HistoryPanel extends JPanel {
         listPanel.repaint();
     }
 
-    /**
-     * Membuat label badge status berwarna (pill shape).
-     */
+    /** Membuat label badge status berwarna (pill shape). */
     private JLabel createStatusBadge(String status) {
         String displayText;
         Color bgColor;
@@ -378,22 +397,19 @@ public class HistoryPanel extends JPanel {
         final Color finalBg = bgColor;
         final Color finalFg = textColor;
 
-        JLabel badge = new JLabel(displayText, SwingConstants.CENTER) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(
-                        RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON
-                );
-                g2.setColor(finalBg);
-                g2.fill(new RoundRectangle2D.Float(
-                        0, 0, getWidth(), getHeight(), 20, 20
-                ));
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
+        JLabel badge =
+                new JLabel(displayText, SwingConstants.CENTER) {
+                    @Override
+                    protected void paintComponent(Graphics g) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(
+                                RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(finalBg);
+                        g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 20, 20));
+                        g2.dispose();
+                        super.paintComponent(g);
+                    }
+                };
 
         badge.setFont(Theme.FONT_SMALL);
         badge.setForeground(finalFg);
@@ -411,10 +427,10 @@ public class HistoryPanel extends JPanel {
         combo.setFont(Theme.FONT_BODY);
         combo.setBackground(Color.WHITE);
         combo.setForeground(Theme.TEXT_PRIMARY);
-        combo.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BORDER, 1),
-                new EmptyBorder(4, 8, 4, 8)
-        ));
+        combo.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(Theme.BORDER, 1),
+                        new EmptyBorder(4, 8, 4, 8)));
         return combo;
     }
 }

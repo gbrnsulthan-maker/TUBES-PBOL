@@ -1,31 +1,23 @@
 package com.sportfield.ui.admin;
 
+import com.sportfield.model.*;
+import com.sportfield.ui.DisplayFormat;
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
 import com.sportfield.ui.components.RoundedButton;
-import com.sportfield.ui.components.RoundedTextField;
+
+import java.awt.*;
+import java.util.List;
+import java.util.function.Consumer;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
-import java.awt.*;
-import java.util.function.Consumer;
 
-/**
- * Panel CRUD lapangan untuk admin.
- */
+/** Panel CRUD lapangan untuk admin. */
 public class ManageFieldPanel extends JPanel {
-
-    public static final int F_ID = 0;
-    public static final int F_NAMA = 1;
-    public static final int F_JENIS = 2;
-    public static final int F_TARIF = 3;
-    public static final int F_BUKA = 4;
-    public static final int F_TUTUP = 5;
-    public static final int F_STATUS = 6;
-    public static final int F_FOTO = 7;
 
     public static final String STATUS_TERSEDIA = "Tersedia";
     public static final String STATUS_TIDAK = "Tidak Tersedia";
@@ -33,8 +25,7 @@ public class ManageFieldPanel extends JPanel {
     public static String normalizeStatus(String status) {
         if (status == null) return STATUS_TIDAK;
 
-        if (status.equalsIgnoreCase("Aktif")
-                || status.equalsIgnoreCase("Tersedia")) {
+        if (status.equalsIgnoreCase("Aktif") || status.equalsIgnoreCase("Tersedia")) {
             return STATUS_TERSEDIA;
         }
 
@@ -74,7 +65,7 @@ public class ManageFieldPanel extends JPanel {
         title.setForeground(Theme.TEXT_PRIMARY);
         titlePanel.add(title);
 
-        JLabel subtitle = new JLabel("Tambah, ubah, atau hapus data lapangan");
+        JLabel subtitle = new JLabel("Tambah, ubah, atau nonaktifkan data lapangan");
         subtitle.setFont(Theme.FONT_BODY);
         subtitle.setForeground(Theme.TEXT_SECONDARY);
         titlePanel.add(subtitle);
@@ -83,7 +74,9 @@ public class ManageFieldPanel extends JPanel {
 
         RoundedButton addBtn = new RoundedButton("+ Tambah Lapangan", RoundedButton.Style.PRIMARY);
         addBtn.setPreferredSize(new Dimension(200, 40));
-        addBtn.addActionListener(e -> { if (onAddField != null) onAddField.run(); });
+        addBtn.addActionListener(e -> {
+            if (onAddField != null) onAddField.run();
+        });
         headerRow.add(addBtn, BorderLayout.EAST);
 
         content.add(headerRow);
@@ -95,13 +88,16 @@ public class ManageFieldPanel extends JPanel {
         tableCard.setLayout(new BorderLayout());
         tableCard.setAlignmentX(LEFT_ALIGNMENT);
 
-        String[] columns = {"No", "Nama", "Jenis", "Tarif/Jam", "Jam Operasional", "Status", "Aksi"};
-        tableModel = new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return column == 6; // Only action column
-            }
+        String[] columns = {
+            "No", "Nama", "Jenis", "Tarif/Jam", "Jam Operasional", "Status", "Aksi"
         };
+        tableModel =
+                new DefaultTableModel(columns, 0) {
+                    @Override
+                    public boolean isCellEditable(int row, int column) {
+                        return column == 6; // Only action column
+                    }
+                };
 
         table = new JTable(tableModel);
         styleTable(table);
@@ -146,154 +142,68 @@ public class ManageFieldPanel extends JPanel {
         header.setPreferredSize(new Dimension(0, 44));
 
         // Alternate row colors
-        table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object val, boolean sel, boolean focus, int row, int col) {
-                Component c = super.getTableCellRendererComponent(t, val, sel, focus, row, col);
-                if (!sel) {
-                    c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(249, 250, 251));
-                }
-                setBorder(new EmptyBorder(0, 12, 0, 12));
+        table.setDefaultRenderer(
+                Object.class,
+                new DefaultTableCellRenderer() {
+                    @Override
+                    public Component getTableCellRendererComponent(
+                            JTable t, Object val, boolean sel, boolean focus, int row, int col) {
+                        Component c =
+                                super.getTableCellRendererComponent(t, val, sel, focus, row, col);
+                        if (!sel) {
+                            c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(249, 250, 251));
+                        }
+                        setBorder(new EmptyBorder(0, 12, 0, 12));
 
-                // Status badge styling
-                if (col == 5 && val != null) {
-                    String status = val.toString();
-                    if (status.equals("Aktif")) {
-                        setForeground(Theme.SUCCESS);
-                    } else {
-                        setForeground(Theme.TEXT_SECONDARY);
+                        // Status badge styling
+                        if (col == 5 && val != null) {
+                            String status = val.toString();
+                            if (status.equals("Aktif")) {
+                                setForeground(Theme.SUCCESS);
+                            } else {
+                                setForeground(Theme.TEXT_SECONDARY);
+                            }
+                        } else {
+                            setForeground(Theme.TEXT_PRIMARY);
+                        }
+                        return c;
                     }
-                } else {
-                    setForeground(Theme.TEXT_PRIMARY);
-                }
-                return c;
-            }
-        });
+                });
     }
 
     // ── Public API ──
 
-    public void setFields(String[][] data) {
+    public void setFields(List<SportField> fields) {
         tableModel.setRowCount(0);
-        for (int i = 0; i < data.length; i++) {
-            tableModel.addRow(new Object[]{
-                i + 1,
-                data[i][1], // nama
-                data[i][2], // jenis
-                "Rp " + data[i][3], // tarif
-                data[i][4] + " - " + data[i][5], // jam
-                data[i][6], // status
-                data[i][0]  // id (hidden, used by action)
-            });
-        }
+        for (SportField f : fields)
+            tableModel.addRow(
+                    new Object[] {
+                        tableModel.getRowCount() + 1,
+                        f.name(),
+                        f.type(),
+                        "Rp " + DisplayFormat.money(f.hourlyRate()),
+                        f.opening() + " - " + f.closing(),
+                        f.active() ? STATUS_TERSEDIA : STATUS_TIDAK,
+                        f.id()
+                    });
     }
 
-    public void showFieldDialog(String dialogTitle, String[] prefill) {
-        JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), dialogTitle, true);
-        dialog.setSize(440, 520);
-        dialog.setLocationRelativeTo(this);
-        dialog.setResizable(false);
-
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setBorder(new EmptyBorder(24, 28, 24, 28));
-        panel.setBackground(Color.WHITE);
-
-        boolean isEdit = prefill != null;
-
-        // Jenis
-        addDialogLabel(panel, "Jenis Lapangan");
-        JComboBox<String> jenisCombo = new JComboBox<>(new String[]{"BADMINTON", "FUTSAL", "BASKETBALL", "TENNIS"});
-        jenisCombo.setFont(Theme.FONT_BODY);
-        jenisCombo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        jenisCombo.setAlignmentX(LEFT_ALIGNMENT);
-        if (isEdit) {
-            jenisCombo.setSelectedItem(prefill[2]);
-            jenisCombo.setEnabled(false);
-        }
-        panel.add(jenisCombo);
-        panel.add(Box.createVerticalStrut(12));
-
-        // Nama
-        addDialogLabel(panel, "Nama Lapangan");
-        RoundedTextField namaField = new RoundedTextField("Masukkan nama lapangan");
-        namaField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        namaField.setAlignmentX(LEFT_ALIGNMENT);
-        if (isEdit) namaField.setText(prefill[1]);
-        panel.add(namaField);
-        panel.add(Box.createVerticalStrut(12));
-
-        // Tarif
-        addDialogLabel(panel, "Tarif per Jam (Rp)");
-        RoundedTextField tarifField = new RoundedTextField("Contoh: 75000");
-        tarifField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        tarifField.setAlignmentX(LEFT_ALIGNMENT);
-        if (isEdit) tarifField.setText(prefill[3]);
-        panel.add(tarifField);
-        panel.add(Box.createVerticalStrut(12));
-
-        // Jam operasional
-        addDialogLabel(panel, "Jam Operasional");
-        JPanel jamRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        jamRow.setOpaque(false);
-        jamRow.setAlignmentX(LEFT_ALIGNMENT);
-        jamRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-
-        String[] jamOptions = {"06:00","07:00","08:00","09:00","10:00","11:00","12:00",
-            "13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00"};
-        JComboBox<String> bukaCombo = new JComboBox<>(jamOptions);
-        JComboBox<String> tutupCombo = new JComboBox<>(jamOptions);
-        bukaCombo.setFont(Theme.FONT_BODY);
-        tutupCombo.setFont(Theme.FONT_BODY);
-        if (isEdit) {
-            bukaCombo.setSelectedItem(prefill[4]);
-            tutupCombo.setSelectedItem(prefill[5]);
-        } else {
-            bukaCombo.setSelectedItem("08:00");
-            tutupCombo.setSelectedItem("22:00");
-        }
-        jamRow.add(bukaCombo);
-        jamRow.add(new JLabel("s.d."));
-        jamRow.add(tutupCombo);
-        panel.add(jamRow);
-        panel.add(Box.createVerticalStrut(20));
-
-        // Buttons
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        btnRow.setOpaque(false);
-        btnRow.setAlignmentX(LEFT_ALIGNMENT);
-
-        RoundedButton cancelBtn = new RoundedButton("Batal", RoundedButton.Style.SECONDARY);
-        cancelBtn.addActionListener(e -> dialog.dispose());
-
-        RoundedButton saveBtn = new RoundedButton("Simpan", RoundedButton.Style.PRIMARY);
-        saveBtn.addActionListener(e -> dialog.dispose());
-
-        btnRow.add(cancelBtn);
-        btnRow.add(saveBtn);
-        panel.add(btnRow);
-
-        dialog.setContentPane(panel);
-        dialog.setVisible(true);
+    public void setOnAddField(Runnable r) {
+        this.onAddField = r;
     }
 
-    private void addDialogLabel(JPanel parent, String text) {
-        JLabel lbl = new JLabel(text);
-        lbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        lbl.setForeground(Theme.TEXT_SECONDARY);
-        lbl.setAlignmentX(LEFT_ALIGNMENT);
-        parent.add(lbl);
-        parent.add(Box.createVerticalStrut(4));
+    public void setOnEditField(Consumer<String> c) {
+        this.onEditField = c;
     }
 
-    public void setOnAddField(Runnable r) { this.onAddField = r; }
-    public void setOnEditField(Consumer<String> c) { this.onEditField = c; }
-    public void setOnDeleteField(Consumer<String> c) { this.onDeleteField = c; }
+    public void setOnDeleteField(Consumer<String> c) {
+        this.onDeleteField = c;
+    }
 
     // ── Action cell renderer ──
     private class ActionCellRenderer extends JPanel implements javax.swing.table.TableCellRenderer {
-        private final JLabel editLabel = new JLabel("✏️ Edit");
-        private final JLabel deleteLabel = new JLabel("🗑️ Hapus");
+        private final JLabel editLabel = new JLabel("Edit");
+        private final JLabel deleteLabel = new JLabel("Nonaktifkan");
 
         ActionCellRenderer() {
             setLayout(new FlowLayout(FlowLayout.CENTER, 8, 8));
@@ -310,8 +220,12 @@ public class ManageFieldPanel extends JPanel {
         }
 
         @Override
-        public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int col) {
-            setBackground(sel ? Theme.PRIMARY_LIGHT : (row % 2 == 0 ? Color.WHITE : new Color(249, 250, 251)));
+        public Component getTableCellRendererComponent(
+                JTable t, Object v, boolean sel, boolean focus, int row, int col) {
+            setBackground(
+                    sel
+                            ? Theme.PRIMARY_LIGHT
+                            : (row % 2 == 0 ? Color.WHITE : new Color(249, 250, 251)));
             return this;
         }
     }
@@ -326,35 +240,38 @@ public class ManageFieldPanel extends JPanel {
         }
 
         @Override
-        public Component getTableCellEditorComponent(JTable t, Object val, boolean sel, int row, int col) {
+        public Component getTableCellEditorComponent(
+                JTable t, Object val, boolean sel, int row, int col) {
             fieldId = val != null ? val.toString() : "";
 
             JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 8));
             panel.setBackground(Theme.PRIMARY_LIGHT);
 
-            JLabel editLabel = new JLabel("✏️ Edit");
+            JLabel editLabel = new JLabel("Edit");
             editLabel.setFont(Theme.FONT_SMALL);
             editLabel.setForeground(Theme.PRIMARY);
             editLabel.setCursor(new Cursor(Cursor.HAND_CURSOR));
-            editLabel.addMouseListener(new java.awt.event.MouseAdapter() {
-                @Override
-                public void mouseClicked(java.awt.event.MouseEvent e) {
-                    fireEditingStopped();
-                    if (onEditField != null) onEditField.accept(fieldId);
-                }
-            });
+            editLabel.addMouseListener(
+                    new java.awt.event.MouseAdapter() {
+                        @Override
+                        public void mouseClicked(java.awt.event.MouseEvent e) {
+                            fireEditingStopped();
+                            if (onEditField != null) onEditField.accept(fieldId);
+                        }
+                    });
 
-            JLabel deleteLabel = new JLabel("🗑️ Hapus");
+            JLabel deleteLabel = new JLabel("Nonaktifkan");
             deleteLabel.setFont(Theme.FONT_SMALL);
             deleteLabel.setForeground(Theme.DANGER);
             deleteLabel.setCursor(new Cursor(Cursor.HAND_CURSOR));
-            deleteLabel.addMouseListener(new java.awt.event.MouseAdapter() {
-                @Override
-                public void mouseClicked(java.awt.event.MouseEvent e) {
-                    fireEditingStopped();
-                    if (onDeleteField != null) onDeleteField.accept(fieldId);
-                }
-            });
+            deleteLabel.addMouseListener(
+                    new java.awt.event.MouseAdapter() {
+                        @Override
+                        public void mouseClicked(java.awt.event.MouseEvent e) {
+                            fireEditingStopped();
+                            if (onDeleteField != null) onDeleteField.accept(fieldId);
+                        }
+                    });
 
             panel.add(editLabel);
             panel.add(new JLabel("|"));
