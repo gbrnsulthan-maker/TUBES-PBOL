@@ -15,9 +15,11 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,6 +42,13 @@ public class AdminDashboard extends JPanel {
                     Reservation.Status.DIBATALKAN,
                     Reservation.Status.KEDALUWARSA,
                     Reservation.Status.PENGAJUAN_PEMBATALAN);
+    private static final Locale INDONESIAN_LOCALE = Locale.forLanguageTag("id-ID");
+    private static final DateTimeFormatter RANGE_DATE_FORMAT =
+            DateTimeFormatter.ofPattern("d MMM yyyy", INDONESIAN_LOCALE);
+    private static final DateTimeFormatter DAILY_DATE_FORMAT =
+            DateTimeFormatter.ofPattern("d MMM", INDONESIAN_LOCALE);
+    private static final DateTimeFormatter MONTHLY_DATE_FORMAT =
+            DateTimeFormatter.ofPattern("MMM yy", INDONESIAN_LOCALE);
     private static final EnumMap<Reservation.Status, Color> STATUS_COLORS =
             new EnumMap<>(Reservation.Status.class);
 
@@ -68,6 +77,13 @@ public class AdminDashboard extends JPanel {
     private final JPanel activityListPanel;
     private final ReservationLineChart reservationChart = new ReservationLineChart();
     private final StatusDistributionPanel statusChart = new StatusDistributionPanel();
+    private final List<Reservation> dashboardReservations = new ArrayList<>();
+    private JLabel reservationChartHeading;
+    private JLabel reservationRangeLabel;
+    private RoundedButton chooseReservationRangeButton;
+    private RoundedButton resetReservationRangeButton;
+    private LocalDate customRangeStart;
+    private LocalDate customRangeEnd;
 
     public AdminDashboard() {
         setLayout(new BorderLayout());
@@ -230,17 +246,65 @@ public class AdminDashboard extends JPanel {
         row.setPreferredSize(new Dimension(0, 238));
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 238));
         row.setAlignmentX(LEFT_ALIGNMENT);
-        row.add(
-                createChartCard(
-                        "Statistik Reservasi (7 Hari Terakhir)",
-                        "Semua status menurut tanggal bermain.",
-                        reservationChart));
+        row.add(createReservationChartCard());
         row.add(
                 createChartCard(
                         "Status Reservasi",
                         "Jumlah reservasi menurut status terkini.",
                         statusChart));
         return row;
+    }
+
+    private CardPanel createReservationChartCard() {
+        CardPanel card = new CardPanel(16, false, true);
+        card.setLayout(new BorderLayout(0, 8));
+        card.setBorder(new EmptyBorder(14, 16, 12, 16));
+        card.setBackground(Theme.BG_WHITE);
+
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setOpaque(false);
+
+        JPanel titleRow = new JPanel(new BorderLayout(8, 0));
+        titleRow.setOpaque(false);
+        reservationChartHeading = new JLabel("Statistik Reservasi (7 Hari Terakhir)");
+        reservationChartHeading.setFont(Theme.FONT_SUBTITLE.deriveFont(Font.BOLD, 17f));
+        reservationChartHeading.setForeground(Theme.TEXT_PRIMARY);
+
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.TRAILING, 5, 0));
+        controls.setOpaque(false);
+        chooseReservationRangeButton =
+                new RoundedButton("Tanggal", RoundedButton.Style.OUTLINE);
+        chooseReservationRangeButton.setPreferredSize(new Dimension(76, 29));
+        chooseReservationRangeButton.setToolTipText("Pilih rentang tanggal reservasi");
+        chooseReservationRangeButton.addActionListener(e -> showReservationRangeDialog());
+        resetReservationRangeButton = new RoundedButton("7 Hari", RoundedButton.Style.OUTLINE);
+        resetReservationRangeButton.setPreferredSize(new Dimension(68, 29));
+        resetReservationRangeButton.setToolTipText("Kembali ke 7 hari terakhir");
+        resetReservationRangeButton.addActionListener(e -> resetReservationDateRange());
+        controls.add(chooseReservationRangeButton);
+        controls.add(resetReservationRangeButton);
+        titleRow.add(reservationChartHeading, BorderLayout.CENTER);
+        titleRow.add(controls, BorderLayout.EAST);
+
+        JPanel descriptionRow = new JPanel(new BorderLayout(8, 0));
+        descriptionRow.setOpaque(false);
+        JLabel description = new JLabel("Semua status menurut tanggal bermain.");
+        description.setFont(Theme.FONT_SMALL);
+        description.setForeground(Theme.TEXT_SECONDARY);
+        reservationRangeLabel = new JLabel();
+        reservationRangeLabel.setFont(Theme.FONT_SMALL);
+        reservationRangeLabel.setForeground(Theme.TEXT_SECONDARY);
+        reservationRangeLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        descriptionRow.add(description, BorderLayout.CENTER);
+        descriptionRow.add(reservationRangeLabel, BorderLayout.EAST);
+
+        header.add(titleRow);
+        header.add(Box.createVerticalStrut(2));
+        header.add(descriptionRow);
+        card.add(header, BorderLayout.NORTH);
+        card.add(reservationChart, BorderLayout.CENTER);
+        return card;
     }
 
     private CardPanel createChartCard(String title, String note, JComponent chart) {
@@ -342,7 +406,7 @@ public class AdminDashboard extends JPanel {
         dateLabel.setText(
                 today.format(
                         DateTimeFormatter.ofPattern(
-                                "EEEE, dd MMMM yyyy", Locale.forLanguageTag("id-ID"))));
+                                "EEEE, dd MMMM yyyy", INDONESIAN_LOCALE)));
 
         long activeFields = fieldRows.stream().filter(SportField::active).count();
         long todayReservations =
@@ -376,25 +440,15 @@ public class AdminDashboard extends JPanel {
         lblMenungguKonfirmasi.setText(Long.toString(awaitingConfirmation));
         lblPendapatan.setText("Rp " + DisplayFormat.money(revenue));
 
-        LocalDate firstDay = today.minusDays(6);
-        Map<LocalDate, Integer> dailyCounts = new java.util.HashMap<>();
+        dashboardReservations.clear();
+        dashboardReservations.addAll(rows);
         EnumMap<Reservation.Status, Integer> statusCounts = new EnumMap<>(Reservation.Status.class);
         for (Reservation.Status status : STATUS_ORDER) statusCounts.put(status, 0);
         for (Reservation reservation : rows) {
-            if (!reservation.date().isBefore(firstDay) && !reservation.date().isAfter(today)) {
-                dailyCounts.merge(reservation.date(), 1, Integer::sum);
-            }
             statusCounts.merge(reservation.displayStatus(), 1, Integer::sum);
         }
 
-        List<LocalDate> dates = new ArrayList<>(7);
-        List<Integer> counts = new ArrayList<>(7);
-        for (int day = 0; day < 7; day++) {
-            LocalDate date = firstDay.plusDays(day);
-            dates.add(date);
-            counts.add(dailyCounts.getOrDefault(date, 0));
-        }
-        reservationChart.setData(dates, counts);
+        updateReservationChart(today);
         statusChart.setCounts(statusCounts);
 
         recentData.clear();
@@ -440,6 +494,144 @@ public class AdminDashboard extends JPanel {
         activityCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, cardHeight));
         activityListPanel.revalidate();
         activityListPanel.repaint();
+    }
+
+    private void showReservationRangeDialog() {
+        LocalDate today = LocalDate.now();
+        LocalDate defaultStart = today.minusDays(6);
+        LocalDate start = customRangeStart == null ? defaultStart : customRangeStart;
+        LocalDate end = customRangeEnd == null ? today : customRangeEnd;
+
+        JSpinner startSpinner = createDateSpinner(start);
+        JSpinner endSpinner = createDateSpinner(end);
+        JPanel form = new JPanel(new GridLayout(2, 2, 10, 10));
+        form.add(new JLabel("Dari tanggal"));
+        form.add(startSpinner);
+        form.add(new JLabel("Sampai tanggal"));
+        form.add(endSpinner);
+
+        int result =
+                JOptionPane.showConfirmDialog(
+                        this,
+                        form,
+                        "Pilih Rentang Tanggal Reservasi",
+                        JOptionPane.OK_CANCEL_OPTION,
+                        JOptionPane.PLAIN_MESSAGE);
+        if (result != JOptionPane.OK_OPTION) return;
+
+        LocalDate selectedStart = spinnerDate(startSpinner);
+        LocalDate selectedEnd = spinnerDate(endSpinner);
+        if (selectedStart.isAfter(selectedEnd)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Tanggal awal harus sama dengan atau sebelum tanggal akhir.",
+                    "Rentang Tanggal Tidak Valid",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        setReservationDateRange(selectedStart, selectedEnd);
+    }
+
+    private static JSpinner createDateSpinner(LocalDate date) {
+        java.util.Date value =
+                java.util.Date.from(date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+        JSpinner spinner =
+                new JSpinner(
+                        new SpinnerDateModel(
+                                value, null, null, java.util.Calendar.DAY_OF_MONTH));
+        spinner.setEditor(new JSpinner.DateEditor(spinner, "dd/MM/yyyy"));
+        return spinner;
+    }
+
+    private static LocalDate spinnerDate(JSpinner spinner) {
+        java.util.Date value = (java.util.Date) spinner.getValue();
+        return value.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+    }
+
+    void setReservationDateRange(LocalDate start, LocalDate end) {
+        if (start.isAfter(end)) {
+            throw new IllegalArgumentException("Start date must not be after end date");
+        }
+        customRangeStart = start;
+        customRangeEnd = end;
+        updateReservationChart(LocalDate.now());
+    }
+
+    void resetReservationDateRange() {
+        customRangeStart = null;
+        customRangeEnd = null;
+        updateReservationChart(LocalDate.now());
+    }
+
+    private void updateReservationChart(LocalDate today) {
+        LocalDate start = customRangeStart == null ? today.minusDays(6) : customRangeStart;
+        LocalDate end = customRangeEnd == null ? today : customRangeEnd;
+        long days = ChronoUnit.DAYS.between(start, end) + 1;
+        boolean daily = days <= 14;
+        boolean weekly = days > 14 && days <= 90;
+
+        List<LocalDate> bucketDates = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        if (daily) {
+            for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+                bucketDates.add(date);
+                labels.add(date.format(DAILY_DATE_FORMAT));
+            }
+        } else if (weekly) {
+            for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(7)) {
+                bucketDates.add(date);
+                labels.add(date.format(DAILY_DATE_FORMAT));
+            }
+        } else {
+            for (LocalDate date = start.withDayOfMonth(1);
+                    !date.isAfter(end);
+                    date = date.plusMonths(1)) {
+                bucketDates.add(date);
+                labels.add(date.format(MONTHLY_DATE_FORMAT));
+            }
+        }
+
+        Map<LocalDate, Integer> bucketCounts = new LinkedHashMap<>();
+        for (LocalDate date : bucketDates) bucketCounts.put(date, 0);
+        for (Reservation reservation : dashboardReservations) {
+            LocalDate date = reservation.date();
+            if (date.isBefore(start) || date.isAfter(end)) continue;
+            LocalDate bucket;
+            if (daily) {
+                bucket = date;
+            } else if (weekly) {
+                long offset = ChronoUnit.DAYS.between(start, date);
+                bucket = start.plusDays((offset / 7) * 7);
+            } else {
+                bucket = date.withDayOfMonth(1);
+            }
+            bucketCounts.merge(bucket, 1, Integer::sum);
+        }
+
+        List<Integer> counts = bucketDates.stream().map(bucketCounts::get).toList();
+        reservationChart.setData(bucketDates, counts, labels);
+        reservationChartHeading.setText(
+                customRangeStart == null
+                        ? "Statistik Reservasi (7 Hari Terakhir)"
+                        : "Statistik Reservasi (Rentang Tanggal)");
+        reservationRangeLabel.setText(
+                start.format(RANGE_DATE_FORMAT)
+                        + " – "
+                        + end.format(RANGE_DATE_FORMAT));
+        String grouping = daily ? "Harian" : weekly ? "Mingguan" : "Bulanan";
+        if (!daily) {
+            reservationRangeLabel.setText(
+                    reservationRangeLabel.getText()
+                            + " · "
+                            + grouping.toLowerCase(INDONESIAN_LOCALE));
+        }
+        reservationRangeLabel.setToolTipText(
+                reservationRangeLabel.getText());
+        reservationChart.setToolTipText(
+                "Jumlah reservasi menurut tanggal bermain, ditampilkan "
+                        + grouping.toLowerCase(INDONESIAN_LOCALE)
+                        + ".");
+        resetReservationRangeButton.setEnabled(customRangeStart != null);
         revalidate();
         repaint();
     }
@@ -673,10 +865,9 @@ public class AdminDashboard extends JPanel {
     }
 
     private static final class ReservationLineChart extends JComponent {
-        private static final DateTimeFormatter DATE_FORMAT =
-                DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID"));
         private List<LocalDate> dates = List.of();
         private List<Integer> counts = List.of();
+        private List<String> labels = List.of();
 
         ReservationLineChart() {
             setOpaque(false);
@@ -684,8 +875,15 @@ public class AdminDashboard extends JPanel {
         }
 
         void setData(List<LocalDate> dates, List<Integer> counts) {
+            List<String> defaultLabels =
+                    dates.stream().map(date -> date.format(DAILY_DATE_FORMAT)).toList();
+            setData(dates, counts, defaultLabels);
+        }
+
+        void setData(List<LocalDate> dates, List<Integer> counts, List<String> labels) {
             this.dates = List.copyOf(dates);
             this.counts = List.copyOf(counts);
+            this.labels = List.copyOf(labels);
             repaint();
         }
 
@@ -727,6 +925,7 @@ public class AdminDashboard extends JPanel {
 
             Path2D line = new Path2D.Double();
             Path2D area = new Path2D.Double();
+            int labelStride = Math.max(1, (dates.size() + 7) / 8);
             for (int index = 0; index < dates.size(); index++) {
                 double x =
                         dates.size() == 1
@@ -766,7 +965,8 @@ public class AdminDashboard extends JPanel {
                                 - (double) counts.get(index) / axisMaximum * plotHeight;
                 g.setColor(Theme.SUCCESS);
                 g.fill(new Ellipse2D.Double(x - 4, y - 4, 8, 8));
-                String label = dates.get(index).format(DATE_FORMAT);
+                if (index % labelStride != 0 && index != dates.size() - 1) continue;
+                String label = labels.get(index);
                 int labelX = (int) Math.round(x - metrics.stringWidth(label) / 2.0);
                 labelX = Math.max(left - 8, Math.min(labelX, width - right - metrics.stringWidth(label)));
                 g.setColor(Theme.TEXT_SECONDARY);

@@ -7,6 +7,7 @@ import com.sportfield.service.*;
 
 import java.nio.file.*;
 import java.time.*;
+import java.util.List;
 import java.util.concurrent.*;
 
 /** Executable tests against isolated MySQL schemas, never the user's database. */
@@ -55,6 +56,84 @@ public class IntegrationTest {
         fields.seedFields();
         BookingService bookings = new BookingService(db);
         User admin = auth.login("admin@sportfield.com", "admin123");
+        List<SportField> seededFields = fields.list();
+        check(
+                seededFields.size() == 8
+                        && seededFields.stream().anyMatch(f -> f.id().equals("f-008")),
+                "Default demo courts were not seeded");
+        check(
+                seededFields.stream()
+                        .allMatch(
+                                f ->
+                                        !f.description().isBlank()
+                                                && !f.photoPath().isBlank()
+                                                && !f.location().isBlank()
+                                                && !f.facilities().isBlank()
+                                                && (f.surface().equals("INDOOR")
+                                                        || f.surface().equals("OUTDOOR"))),
+                "Default demo court details are incomplete");
+        fields.seedFields();
+        check(fields.list().size() == 8, "Default demo court seeding was not idempotent");
+        SportField originalSeed =
+                fields.list().stream()
+                        .filter(f -> f.id().equals("f-001"))
+                        .findFirst()
+                        .orElseThrow();
+        fields.save(
+                admin,
+                new SportField(
+                        originalSeed.id(),
+                        originalSeed.name(),
+                        originalSeed.type(),
+                        originalSeed.hourlyRate(),
+                        originalSeed.opening(),
+                        originalSeed.closing(),
+                        originalSeed.active(),
+                        "",
+                        "",
+                        "",
+                        "",
+                        ""));
+        fields.seedFields();
+        SportField backfilledSeed =
+                fields.list().stream()
+                        .filter(f -> f.id().equals("f-001"))
+                        .findFirst()
+                        .orElseThrow();
+        check(
+                !backfilledSeed.description().isBlank()
+                        && !backfilledSeed.photoPath().isBlank()
+                        && !backfilledSeed.location().isBlank()
+                        && !backfilledSeed.facilities().isBlank()
+                        && backfilledSeed.surface().equals("INDOOR"),
+                "Existing default court details were not safely backfilled");
+        SportField customField =
+                new SportField(
+                        "custom-seed-test",
+                        "Lapangan Kustom",
+                        SportField.SportType.FUTSAL,
+                        160000,
+                        LocalTime.of(7, 0),
+                        LocalTime.of(23, 0),
+                        true,
+                        "Lapangan buatan admin",
+                        "",
+                        "Bandung",
+                        "Parkir",
+                        "OUTDOOR");
+        fields.save(admin, customField);
+        fields.seedFields();
+        SportField retainedCustom =
+                fields.list().stream()
+                        .filter(f -> f.id().equals(customField.id()))
+                        .findFirst()
+                        .orElseThrow();
+        check(
+                fields.list().size() == 9
+                        && retainedCustom.location().equals("Bandung")
+                        && retainedCustom.facilities().equals("Parkir")
+                        && retainedCustom.surface().equals("OUTDOOR"),
+                "Seeding overwrote an existing custom court or its metadata");
         User alice =
                 auth.register(
                         "Alice", "alice@example.com", "081234567890", "secret123", "secret123");

@@ -106,63 +106,152 @@ public final class FieldService {
     public void seedFields() {
         db.transaction(c -> {
             List<SportField> existing = fields.findAll(c);
-            if (!existing.isEmpty()) {
-                for (SportField f : existing) {
-                    if (f.photoPath().isBlank()) {
-                        fields.save(
-                                c,
-                                new SportField(
-                                        f.id(),
-                                        f.name(),
-                                        f.type(),
-                                        f.hourlyRate(),
-                                        f.opening(),
-                                        f.closing(),
-                                        f.active(),
-                                        f.description(),
-                                        defaultPhoto(f.type())));
-                    }
+            List<SportField> defaults = defaultFields();
+            Map<String, SportField> defaultsById = new HashMap<>();
+            for (SportField seed : defaults) defaultsById.put(seed.id(), seed);
+            Set<String> existingIds = new HashSet<>();
+            Set<String> existingNames = new HashSet<>();
+            for (SportField field : existing) {
+                existingIds.add(field.id());
+                existingNames.add(field.name().toLowerCase(Locale.ROOT));
+                SportField seed = defaultsById.get(field.id());
+                String photo =
+                        field.photoPath().isBlank()
+                                ? seed == null ? defaultPhoto(field.type()) : seed.photoPath()
+                                : field.photoPath();
+                String description =
+                        field.description().isBlank() && seed != null
+                                ? seed.description()
+                                : field.description();
+                String location =
+                        field.location().isBlank() && seed != null
+                                ? seed.location()
+                                : field.location();
+                String facilities =
+                        field.facilities().isBlank() && seed != null
+                                ? seed.facilities()
+                                : field.facilities();
+                String surface =
+                        field.surface().isBlank() && seed != null
+                                ? seed.surface()
+                                : field.surface();
+                if (!photo.equals(field.photoPath())
+                        || !description.equals(field.description())
+                        || !location.equals(field.location())
+                        || !facilities.equals(field.facilities())
+                        || !surface.equals(field.surface())) {
+                    fields.save(
+                            c,
+                            new SportField(
+                                    field.id(),
+                                    field.name(),
+                                    field.type(),
+                                    field.hourlyRate(),
+                                    field.opening(),
+                                    field.closing(),
+                                    field.active(),
+                                    description,
+                                    photo,
+                                    location,
+                                    facilities,
+                                    surface));
                 }
-                return null;
             }
-            fields.save(
-                    c,
-                    seed(
-                            "f-001",
-                            "Lapangan Badminton A",
-                            SportField.SportType.BADMINTON,
-                            75000,
-                            "Indoor, lantai vinyl",
-                            "classpath:/images/badminton.jpg"));
-            fields.save(
-                    c,
-                    seed(
-                            "f-002",
-                            "Lapangan Futsal B",
-                            SportField.SportType.FUTSAL,
-                            120000,
-                            "Ukuran 25x15m",
-                            "classpath:/images/futsal.jpg"));
-            fields.save(
-                    c,
-                    seed(
-                            "f-003",
-                            "Lapangan Basketball C",
-                            SportField.SportType.BASKETBALL,
-                            100000,
-                            "Full court",
-                            "classpath:/images/basketball.jpg"));
-            fields.save(
-                    c,
-                    seed(
-                            "f-004",
-                            "Lapangan Tennis D",
-                            SportField.SportType.TENNIS,
-                            90000,
-                            "Hard court",
-                            "classpath:/images/tennis.jpg"));
+            for (SportField seed : defaults) {
+                if (existingIds.contains(seed.id())
+                        || existingNames.contains(seed.name().toLowerCase(Locale.ROOT))) {
+                    continue;
+                }
+                fields.save(c, seed);
+                existingIds.add(seed.id());
+                existingNames.add(seed.name().toLowerCase(Locale.ROOT));
+            }
             return null;
         });
+    }
+
+    private List<SportField> defaultFields() {
+        return List.of(
+                seed(
+                        "f-001",
+                        "Lapangan Badminton A",
+                        SportField.SportType.BADMINTON,
+                        75000,
+                        "Lapangan indoor dengan lantai vinyl dan pencahayaan merata.",
+                        "classpath:/images/badminton.jpg",
+                        "SportField Center - Area Demo A",
+                        "Penyewaan raket, ruang ganti, parkir",
+                        "INDOOR"),
+                seed(
+                        "f-002",
+                        "Lapangan Futsal B",
+                        SportField.SportType.FUTSAL,
+                        120000,
+                        "Lapangan futsal sintetis berukuran 25 x 15 meter.",
+                        "classpath:/images/futsal.jpg",
+                        "SportField Center - Area Demo B",
+                        "Bola, rompi, ruang ganti, parkir",
+                        "INDOOR"),
+                seed(
+                        "f-003",
+                        "Lapangan Basketball C",
+                        SportField.SportType.BASKETBALL,
+                        100000,
+                        "Lapangan basket indoor ukuran full court.",
+                        "classpath:/images/basketball.jpg",
+                        "SportField Center - Area Demo C",
+                        "Bola basket, tribun, ruang ganti, parkir",
+                        "INDOOR"),
+                seed(
+                        "f-004",
+                        "Lapangan Tennis D",
+                        SportField.SportType.TENNIS,
+                        90000,
+                        "Lapangan tenis hard court untuk latihan dan pertandingan.",
+                        "classpath:/images/tennis.jpg",
+                        "SportField Center - Area Demo D",
+                        "Net, bangku pemain, ruang ganti, parkir",
+                        "INDOOR"),
+                seed(
+                        "f-005",
+                        "Lapangan Badminton B",
+                        SportField.SportType.BADMINTON,
+                        80000,
+                        "Lapangan indoor dengan lantai vinyl dan pencahayaan merata.",
+                        "classpath:/images/badminton.jpg",
+                        "SportField Center - Area Demo A",
+                        "Ruang ganti, parkir, penyewaan raket",
+                        "INDOOR"),
+                seed(
+                        "f-006",
+                        "Lapangan Futsal A",
+                        SportField.SportType.FUTSAL,
+                        140000,
+                        "Lapangan sintetis untuk permainan futsal 5 lawan 5.",
+                        "classpath:/images/futsal.jpg",
+                        "SportField Center - Area Demo B",
+                        "Bola, rompi, ruang ganti, parkir",
+                        "OUTDOOR"),
+                seed(
+                        "f-007",
+                        "Lapangan Basketball D",
+                        SportField.SportType.BASKETBALL,
+                        125000,
+                        "Lapangan basket indoor untuk latihan dan pertandingan.",
+                        "classpath:/images/basketball.jpg",
+                        "SportField Center - Area Demo C",
+                        "Tribun, ruang ganti, parkir",
+                        "INDOOR"),
+                seed(
+                        "f-008",
+                        "Lapangan Tennis E",
+                        SportField.SportType.TENNIS,
+                        100000,
+                        "Lapangan hard court outdoor dengan area bermain luas.",
+                        "classpath:/images/tennis.jpg",
+                        "SportField Center - Area Demo D",
+                        "Ruang ganti, bangku pemain, parkir",
+                        "OUTDOOR"));
     }
 
     private static String defaultPhoto(SportField.SportType type) {
@@ -181,7 +270,10 @@ public final class FieldService {
             SportField.SportType type,
             long rate,
             String description,
-            String photoPath) {
+            String photoPath,
+            String location,
+            String facilities,
+            String surface) {
         return new SportField(
                 id,
                 name,
@@ -191,7 +283,10 @@ public final class FieldService {
                 LocalTime.of(22, 0),
                 true,
                 description,
-                photoPath);
+                photoPath,
+                location,
+                facilities,
+                surface);
     }
 
  public List<Category> categories() {return db.read(c->new CategoryRepository().list(c));}

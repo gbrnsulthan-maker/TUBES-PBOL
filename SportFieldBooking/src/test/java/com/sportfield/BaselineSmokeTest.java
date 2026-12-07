@@ -482,6 +482,60 @@ public class BaselineSmokeTest {
                                 .getText()
                                 .equals("Rp 200.000"),
                 "Dashboard edge-case aggregates mismatch");
+
+        LocalDate customStart = today.minusDays(3);
+        LocalDate customEnd = today.plusDays(3);
+        Method setDateRange =
+                AdminDashboard.class.getDeclaredMethod(
+                        "setReservationDateRange", LocalDate.class, LocalDate.class);
+        setDateRange.setAccessible(true);
+        setDateRange.invoke(dashboard, customStart, customEnd);
+        Object reservationChart = field(dashboard, "reservationChart");
+        List<LocalDate> customDates = (List<LocalDate>) field(reservationChart, "dates");
+        List<Integer> customCounts = (List<Integer>) field(reservationChart, "counts");
+        check(
+                customDates.size() == 7
+                        && customDates.get(0).equals(customStart)
+                        && customDates.get(6).equals(customEnd)
+                        && customCounts.equals(List.of(0, 0, 1, 1, 1, 2, 0)),
+                "Custom daily range omitted inclusive boundaries or empty dates");
+        check(
+                ((JLabel) field(dashboard, "lblReservasiHariIni")).getText().equals("1")
+                        && ((int) field(field(dashboard, "statusChart"), "total")) == rows.size(),
+                "Custom chart range changed dashboard-wide statistics");
+
+        LocalDate monthlyStart = LocalDate.of(2025, 1, 15);
+        LocalDate monthlyEnd = LocalDate.of(2025, 5, 10);
+        setDateRange.invoke(dashboard, monthlyStart, monthlyEnd);
+        List<LocalDate> monthlyDates = (List<LocalDate>) field(reservationChart, "dates");
+        List<Integer> monthlyCounts = (List<Integer>) field(reservationChart, "counts");
+        check(
+                monthlyDates.equals(
+                                List.of(
+                                        LocalDate.of(2025, 1, 1),
+                                        LocalDate.of(2025, 2, 1),
+                                        LocalDate.of(2025, 3, 1),
+                                        LocalDate.of(2025, 4, 1),
+                                        LocalDate.of(2025, 5, 1)))
+                        && monthlyCounts.equals(List.of(0, 0, 0, 0, 0)),
+                "Long custom range was not grouped monthly with zero-value buckets");
+
+        try {
+            setDateRange.invoke(dashboard, today.plusDays(1), today);
+            throw new AssertionError("Reversed custom date range was accepted");
+        } catch (InvocationTargetException error) {
+            check(
+                    error.getCause() instanceof IllegalArgumentException,
+                    "Invalid custom date range failed with an unexpected error");
+        }
+
+        call(dashboard, "resetReservationDateRange");
+        List<LocalDate> resetDates = (List<LocalDate>) field(reservationChart, "dates");
+        check(
+                resetDates.size() == 7
+                        && resetDates.get(0).equals(today.minusDays(6))
+                        && resetDates.get(6).equals(today),
+                "Resetting the chart range did not restore the last seven days");
     }
 
     private static int countReservationCards(JPanel panel) {
@@ -1079,7 +1133,7 @@ public class BaselineSmokeTest {
                 call(add, "save");
             });
             idle();
-            check(new FieldService(db).list().size() == 5, "Admin field save not stored");
+            check(new FieldService(db).list().size() == 9, "Admin field save not stored");
             ui(() -> {
                 JButton dashboardNavigation =
                         findButton((Container) field(frame, "sidebar"), "Dashboard");
@@ -1094,7 +1148,7 @@ public class BaselineSmokeTest {
                         (List<SportField>) field(frame, "fieldData"),
                         (List<Reservation>) field(frame, "reservationData"));
                 check(
-                        ((JLabel) field(dashboard, "lblTotalLapangan")).getText().equals("5"),
+                        ((JLabel) field(dashboard, "lblTotalLapangan")).getText().equals("9"),
                         "Dashboard field total did not refresh after adding a field");
             });
             String[] adminPages = {
@@ -1121,7 +1175,7 @@ public class BaselineSmokeTest {
                 check(
                         ((java.util.List<?>) field(field(frame, "fieldListPanel"), "currentFields"))
                                         .size()
-                                == 5,
+                                == 9,
                         "Customer list not synchronized");
                 Object schedule = field(frame, "manageSchedulePanel");
                 ((JComboBox<?>) field(schedule, "fieldCombo")).setSelectedIndex(0);
