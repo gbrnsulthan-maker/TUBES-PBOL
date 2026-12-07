@@ -41,12 +41,15 @@ import javax.swing.text.DocumentFilter;
 public class AddFieldPanel extends JPanel {
 
     private static final String PICK_JENIS = "Pilih jenis olahraga";
-    private static final String[] JENIS = {"BADMINTON", "FUTSAL", "BASKETBALL", "TENNIS"};
+    private String[] JENIS = {"BADMINTON", "FUTSAL", "BASKETBALL", "TENNIS"};
     private static final long MAX_PHOTO_BYTES = 2L * 1024 * 1024;
 
     private final JLabel titleLabel = new JLabel("Tambah Lapangan");
     private final JLabel subtitleLabel = new JLabel();
 
+    private final JTextField locationField=new JTextField(), facilitiesField=new JTextField();
+    private final JTextArea descriptionField=new JTextArea(3,20);
+    private final JComboBox<String> surfaceCombo=new JComboBox<>(new String[]{"INDOOR","OUTDOOR"});
     private RoundedTextField namaField;
     private RoundedTextField hargaField;
     private JComboBox<String> jenisCombo;
@@ -188,6 +191,10 @@ public class AddFieldPanel extends JPanel {
         col.add(errHarga);
         col.add(Box.createVerticalStrut(12));
 
+        col.add(fieldLabel("Lokasi"));sizeFull(locationField,40);col.add(locationField);col.add(Box.createVerticalStrut(12));
+        col.add(fieldLabel("Fasilitas"));sizeFull(facilitiesField,40);col.add(facilitiesField);col.add(Box.createVerticalStrut(12));
+        col.add(fieldLabel("Indoor / outdoor"));sizeFull(surfaceCombo,40);col.add(surfaceCombo);col.add(Box.createVerticalStrut(12));
+        col.add(fieldLabel("Deskripsi"));descriptionField.setLineWrap(true);descriptionField.setWrapStyleWord(true);descriptionField.setFont(Theme.FONT_BODY);JScrollPane descriptionScroll=new JScrollPane(descriptionField);sizeFull(descriptionScroll,80);col.add(descriptionScroll);col.add(Box.createVerticalStrut(12));
         // Status
         col.add(fieldLabel("Status Lapangan"));
         rbTersedia = radio(ManageFieldPanel.STATUS_TERSEDIA);
@@ -321,6 +328,7 @@ public class AddFieldPanel extends JPanel {
     public void prepareNew() {
         editingId = null;
         description = "";
+        descriptionField.setText("");locationField.setText("");facilitiesField.setText("");surfaceCombo.setSelectedIndex(0);
         jamBuka = "08:00";
         jamTutup = "22:00";
         titleLabel.setText("Tambah Lapangan");
@@ -341,6 +349,7 @@ public class AddFieldPanel extends JPanel {
         prepareNew();
         editingId = field.id();
         description = field.description();
+        descriptionField.setText(description);locationField.setText(field.location());facilitiesField.setText(field.facilities());surfaceCombo.setSelectedItem(field.surface());
         jamBuka = field.opening().toString();
         jamTutup = field.closing().toString();
         titleLabel.setText("Edit Lapangan");
@@ -390,8 +399,8 @@ public class AddFieldPanel extends JPanel {
                             java.time.LocalTime.parse(jamBuka),
                             java.time.LocalTime.parse(jamTutup),
                             rbTersedia.isSelected(),
-                            description,
-                            fotoPath);
+                            descriptionField.getText(),
+                            fotoPath,locationField.getText(),facilitiesField.getText(),surfaceCombo.getSelectedItem().toString());
             if (onSave != null) onSave.accept(field);
         } catch (IllegalArgumentException e) {
             errHarga.setText(e.getMessage());
@@ -644,5 +653,11 @@ public class AddFieldPanel extends JPanel {
             }
             g2.dispose();
         }
+    }
+    public void setCategories(List<Category> categories) {
+        Object selected=jenisCombo.getSelectedItem();
+        JENIS=categories.stream().filter(c->c.active() || (selected!=null && c.name().equalsIgnoreCase(selected.toString()))).map(Category::name).toArray(String[]::new);
+        jenisCombo.removeAllItems();jenisCombo.addItem(PICK_JENIS);for(String name:JENIS)jenisCombo.addItem(FieldVisuals.capitalize(name));
+        if(selected!=null)jenisCombo.setSelectedItem(selected);
     }
 }

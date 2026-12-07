@@ -28,16 +28,17 @@ public class FieldListPanel extends JPanel {
     private Consumer<String> onFilterChanged;
     private List<SportField> currentFields = List.of();
     private String selectedSport = "";
+    private final JComboBox<String> categoryFilter=new JComboBox<>();
 
     public FieldListPanel() {
         setLayout(new BorderLayout());
         setBackground(Theme.BG_MAIN);
-        setBorder(new EmptyBorder(24, Theme.PADDING_LG, 24, Theme.PADDING_LG));
+        setBorder(new EmptyBorder(32, 32, 32, 32));
 
         JPanel topSection = new JPanel();
         topSection.setLayout(new BoxLayout(topSection, BoxLayout.Y_AXIS));
         topSection.setOpaque(false);
-        topSection.setBorder(new EmptyBorder(0, 0, 16, 0));
+        topSection.setBorder(new EmptyBorder(0, 0, 24, 0));
 
         JLabel titleLabel = new JLabel("Katalog Lapangan");
         titleLabel.setFont(Theme.FONT_TITLE);
@@ -49,17 +50,17 @@ public class FieldListPanel extends JPanel {
         subtitleLabel.setForeground(Theme.TEXT_SECONDARY);
         subtitleLabel.setAlignmentX(LEFT_ALIGNMENT);
 
-        JPanel searchRow = new JPanel(new BorderLayout(12, 0));
+        JPanel searchRow = new JPanel(new BorderLayout(16, 0));
         searchRow.setOpaque(false);
         searchRow.setAlignmentX(LEFT_ALIGNMENT);
-        searchRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        searchRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
 
         searchField = new JTextField();
         searchField.setFont(Theme.FONT_BODY);
         searchField.setForeground(Theme.TEXT_PRIMARY);
-        searchField.putClientProperty(
-                "JTextField.placeholderText", "Cari nama lapangan atau jenis olahraga...");
-        searchField.setPreferredSize(new Dimension(300, 36));
+        searchField.putClientProperty("JComponent.arc", "10");
+        searchField.putClientProperty("JTextField.placeholderText", "Cari nama lapangan atau jenis olahraga...");
+        searchField.setPreferredSize(new Dimension(320, 40));
         searchField
                 .getDocument()
                 .addDocumentListener(
@@ -81,24 +82,18 @@ public class FieldListPanel extends JPanel {
                         });
         searchRow.add(searchField, BorderLayout.WEST);
 
-        JPanel filterRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        filterRow.setOpaque(false);
-        ButtonGroup filterGroup = new ButtonGroup();
-        addSportChip(filterRow, filterGroup, "Semua", "", true);
-        addSportChip(filterRow, filterGroup, "Futsal", "FUTSAL", false);
-        addSportChip(filterRow, filterGroup, "Badminton", "BADMINTON", false);
-        addSportChip(filterRow, filterGroup, "Basket", "BASKETBALL", false);
-        addSportChip(filterRow, filterGroup, "Tennis", "TENNIS", false);
-        searchRow.add(filterRow, BorderLayout.CENTER);
+        categoryFilter.addItem("Semua olahraga");categoryFilter.setFont(Theme.FONT_BODY);
+        categoryFilter.addActionListener(e->{selectedSport=categoryFilter.getSelectedIndex()>0?categoryFilter.getSelectedItem().toString():"";refreshFieldCards();});
+        searchRow.add(categoryFilter,BorderLayout.CENTER);
 
         topSection.add(titleLabel);
-        topSection.add(Box.createVerticalStrut(4));
+        topSection.add(Box.createVerticalStrut(6));
         topSection.add(subtitleLabel);
-        topSection.add(Box.createVerticalStrut(14));
+        topSection.add(Box.createVerticalStrut(20));
         topSection.add(searchRow);
         add(topSection, BorderLayout.NORTH);
 
-        cardsContainer = new JPanel(new GridLayout(0, 3, 18, 18));
+        cardsContainer = new JPanel(new GridLayout(0, 3, 24, 24));
         cardsContainer.setOpaque(false);
 
         JPanel gridHolder = new JPanel(new BorderLayout());
@@ -109,7 +104,7 @@ public class FieldListPanel extends JPanel {
         scrollPane.setBorder(null);
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(24);
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
         emptyStatePanel = new JPanel(new GridBagLayout());
@@ -132,7 +127,8 @@ public class FieldListPanel extends JPanel {
         chip.setFont(Theme.FONT_SMALL);
         chip.setFocusPainted(false);
         chip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        chip.setBorder(new EmptyBorder(6, 14, 6, 14));
+        chip.setBorder(new EmptyBorder(8, 16, 8, 16));
+        chip.putClientProperty("JComponent.arc", "20");
         updateChipStyle(chip);
         chip.addActionListener(
                 e -> {
@@ -149,16 +145,21 @@ public class FieldListPanel extends JPanel {
 
     private static void updateChipStyle(JToggleButton chip) {
         if (chip.isSelected()) {
-            chip.setBackground(Theme.PRIMARY);
-            chip.setForeground(Color.WHITE);
+            chip.setBackground(Theme.PRIMARY_LIGHT);
+            chip.setForeground(Theme.PRIMARY);
+            chip.putClientProperty("JComponent.arc", "20");
         } else {
             chip.setBackground(Theme.BG_WHITE);
             chip.setForeground(Theme.TEXT_PRIMARY);
+            chip.putClientProperty("JComponent.arc", "20");
         }
     }
 
     public void setFields(List<SportField> fields) {
         this.currentFields = List.copyOf(fields);
+        String selected=selectedSport;categoryFilter.removeAllItems();categoryFilter.addItem("Semua olahraga");
+        fields.stream().map(f->f.type().name()).distinct().sorted().forEach(categoryFilter::addItem);
+        categoryFilter.setSelectedItem(selected.isEmpty()?"Semua olahraga":selected);
         refreshFieldCards();
     }
 
@@ -187,7 +188,8 @@ public class FieldListPanel extends JPanel {
                                         query.isEmpty()
                                                 || f.name().toLowerCase(Locale.ROOT).contains(query)
                                                 || f.type().name().toLowerCase(Locale.ROOT).contains(query)
-                                                || f.description().toLowerCase(Locale.ROOT).contains(query))
+                                                || f.description().toLowerCase(Locale.ROOT).contains(query)
+                                                || f.location().toLowerCase(Locale.ROOT).contains(query))
                         .toList();
 
         CardLayout cl = (CardLayout) ((JPanel) getComponent(1)).getLayout();
@@ -204,23 +206,23 @@ public class FieldListPanel extends JPanel {
     }
 
     private CardPanel createFieldCard(SportField f) {
-        CardPanel card = new CardPanel();
-        card.setLayout(new BorderLayout());
-        card.setBorder(new EmptyBorder(10, 10, 12, 10));
+        CardPanel card = new CardPanel(14, true, true);
+        card.setLayout(new BorderLayout(0, 12));
+        card.setBorder(new EmptyBorder(12, 12, 14, 12));
         card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JLabel photo =
-                new JLabel(FieldVisuals.thumbnail(f.photoPath(), f.type().name(), 290, 165, 8));
+                new JLabel(FieldVisuals.thumbnail(f.photoPath(), f.type().name(), 300, 180, 12));
         photo.setHorizontalAlignment(SwingConstants.CENTER);
         card.add(photo, BorderLayout.NORTH);
 
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setOpaque(false);
-        body.setBorder(new EmptyBorder(10, 2, 10, 2));
+        body.setBorder(new EmptyBorder(0, 0, 0, 0));
 
         JLabel name = new JLabel(f.name());
-        name.setFont(Theme.FONT_HEADING);
+        name.setFont(Theme.FONT_HEADING.deriveFont(14f));
         name.setForeground(Theme.TEXT_PRIMARY);
         name.setAlignmentX(LEFT_ALIGNMENT);
 
@@ -236,19 +238,19 @@ public class FieldListPanel extends JPanel {
         meta.setAlignmentX(LEFT_ALIGNMENT);
 
         JLabel rate = new JLabel("Rp " + DisplayFormat.money(f.hourlyRate()) + " / jam");
-        rate.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        rate.setFont(Theme.FONT_BODY);
         rate.setForeground(Theme.TEXT_PRIMARY);
         rate.setAlignmentX(LEFT_ALIGNMENT);
 
         body.add(name);
-        body.add(Box.createVerticalStrut(3));
+        body.add(Box.createVerticalStrut(4));
         body.add(meta);
-        body.add(Box.createVerticalStrut(8));
+        body.add(Box.createVerticalStrut(10));
         body.add(rate);
         card.add(body, BorderLayout.CENTER);
 
         RoundedButton detailBtn = new RoundedButton("Lihat Detail", RoundedButton.Style.OUTLINE);
-        detailBtn.setPreferredSize(new Dimension(0, 34));
+        detailBtn.setPreferredSize(new Dimension(0, 36));
         detailBtn.addActionListener(
                 e -> {
                     if (onFieldSelected != null) onFieldSelected.accept(f.id());

@@ -23,6 +23,7 @@ public class MainFrame extends JFrame {
     private final BookingService bookings;
     private User currentUser;
     private List<SportField> fieldData = List.of();
+    private List<SportField> previousActive = List.of();
     private List<Reservation> reservationData = List.of();
     private BookingRequest pendingReservation;
     private String editingReservationId;
@@ -52,12 +53,14 @@ public class MainFrame extends JFrame {
     private final ManageSchedulePanel manageSchedulePanel = new ManageSchedulePanel();
     private final ReservationPanel adminReservationPanel = new ReservationPanel();
     private final ReportPanel reportPanel = new ReportPanel();
+    private final AdminToolsPanel adminTools;
 
     public MainFrame(Database db) {
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(busyKeys);
         auth = new AuthService(db);
         fields = new FieldService(db);
         bookings = new BookingService(db);
+        adminTools = new AdminToolsPanel(auth, fields, bookings, () -> currentUser, () -> refreshData(() -> {}));
         setTitle("SportField Booking");
         Rectangle usable =
                 GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
@@ -95,6 +98,7 @@ public class MainFrame extends JFrame {
         contentPanel.add(manageSchedulePanel, "A_SCHEDULE");
         contentPanel.add(adminReservationPanel, "A_RESERVATIONS");
         contentPanel.add(reportPanel, "A_REPORT");
+        contentPanel.add(adminTools, "A_TOOLS");
         rootPanel.add(authContainer, "AUTH");
         rootPanel.add(main, "MAIN");
         setContentPane(rootPanel);
@@ -134,7 +138,7 @@ public class MainFrame extends JFrame {
                             "A_FIELDS",
                             "A_SCHEDULE",
                             "A_RESERVATIONS",
-                            "A_REPORT"
+                            "A_REPORT", "A_TOOLS"
                         }
                         : new String[] {
                             "C_DASHBOARD", "C_FIELDS", "C_SLOTS", "C_HISTORY", "C_PROFILE"
@@ -194,8 +198,9 @@ public class MainFrame extends JFrame {
         paymentPanel.setOnBackToDashboard(() -> refreshData(() -> showPage("C_DASHBOARD")));
         historyPanel.setOnPayAction(this::changePaymentMethod);
         historyPanel.setOnReceiptAction(this::showReceiptById);
+        historyPanel.setOnFindFields(() -> showPage("C_FIELDS"));
         historyPanel.setOnCancelAction(id -> {
-            if (confirm("Batalkan reservasi belum dibayar ini?"))
+            if (confirm("Ajukan pembatalan reservasi ini kepada admin?"))
                 work(
                         () -> {
                             bookings.cancel(currentUser, id);
@@ -270,19 +275,9 @@ public class MainFrame extends JFrame {
                         r -> refreshData(() -> showPage("A_FIELDS"))));
         addFieldPanel.setOnCancel(() -> showPage("A_FIELDS"));
         manageSchedulePanel.setOnSave(() -> {
-            SportField f = findField(manageSchedulePanel.getSelectedFieldId());
-            if (f == null) return;
-            try {
-                SportField updated =
-                        f.withSchedule(
-                                LocalTime.parse(manageSchedulePanel.getJamBuka()),
-                                LocalTime.parse(manageSchedulePanel.getJamTutup()));
-                work(
-                        () -> fields.save(currentUser, updated),
-                        r -> refreshData(() -> showPage("A_SCHEDULE")));
-            } catch (IllegalArgumentException e) {
-                showError(e.getMessage());
-            }
+            String id=manageSchedulePanel.getSelectedFieldId();if(id==null)return;
+            try { var hours=manageSchedulePanel.getHours();work(()->{fields.saveSchedule(currentUser,id,hours);return null;},r->refreshData(()->showPage("A_SCHEDULE"))); }
+            catch(IllegalArgumentException e){showError(e.getMessage());}
         });
         adminReservationPanel.setOnConfirmCash(id -> {
             if (confirm("Konfirmasi uang tunai sudah diterima?"))
@@ -294,7 +289,7 @@ public class MainFrame extends JFrame {
                         r -> refreshData(() -> showPage("A_RESERVATIONS")));
         });
         adminReservationPanel.setOnCreateReservation(() -> {
-            List<SportField> active = fieldData.stream().filter(SportField::active).toList();
+            List<SportField> active = previousActive;
             if (active.isEmpty()) {
                 showError("Tidak ada lapangan aktif untuk dipesan.");
                 return;
@@ -344,7 +339,9 @@ public class MainFrame extends JFrame {
                 selected.length,
                 pendingReservation.quotedRate(),
                 0,
-                pendingReservation.quotedRate() * selected.length);
+                pendingReservation.quotedRate() * selected.length,
+                f.photoPath(),
+                f.opening() + " - " + f.closing());
         showPage("C_RESERVATION");
     }
 
@@ -397,19 +394,28 @@ public class MainFrame extends JFrame {
         showPage("C_PAYMENT");
     }
 
-    private record ScreenData(List<SportField> fields, List<Reservation> reservations) {}
+    private record ScreenData(List<SportField> fields, List<Reservation> reservations, List<Category> categories, java.util.Map<String,List<OpeningHours>> schedules) {}
+    private ScreenData loadScreenData(User user) {
+        List<SportField> all=fields.list();java.util.Map<String,List<OpeningHours>> schedules=new java.util.HashMap<>();
+        if(user.isAdmin())for(SportField f:all)schedules.put(f.id(),fields.schedule(f.id()));
+        return new ScreenData(all,bookings.list(user),fields.categories(),schedules);
+    }
 
     private void refreshData(Runnable after) {
         User user = currentUser;
         work(
-                () -> new ScreenData(fields.list(), bookings.list(user)),
+                () -> loadScreenData(user),
                 data -> {
                     boolean fieldsChanged = !fieldData.equals(data.fields());
                     fieldData = data.fields();
                     reservationData = data.reservations();
                     List<SportField> active =
-                            fieldData.stream().filter(SportField::active).toList();
-                    if (fieldsChanged) {
+                            fieldData.stream().filter(SportField::active).filter(f -> data.categories().stream().anyMatch(c -> c.active() && c.name().equals(f.type().name()))).toList();
+                    addFieldPanel.setCategories(data.categories());
+                    manageSchedulePanel.setSchedules(data.schedules());
+                    fieldDetailPanel.setCatalogFields(active);
+                    if (fieldsChanged || !active.equals(previousActive)) {
+                        previousActive = active;
                         fieldListPanel.setFields(active);
                         customerDashboard.setRecommendedFields(active);
                         slotSelectionPanel.setFieldOptions(active);
@@ -418,6 +424,7 @@ public class MainFrame extends JFrame {
                     } else {
                         slotSelectionPanel.clearSlots();
                     }
+                    historyPanel.setFields(fieldData);
                     historyPanel.setReservations(reservationData);
                     customerDashboard.setRecentReservations(reservationData);
                     int unpaid =
@@ -439,27 +446,7 @@ public class MainFrame extends JFrame {
                                             .count();
                     customerDashboard.setStats(upcoming, reservationData.size(), unpaid);
                     if (user.isAdmin()) {
-                        long revenue =
-                                reservationData.stream()
-                                        .filter(r -> r.payment().status() == Payment.Status.LUNAS)
-                                        .mapToLong(Reservation::total)
-                                        .sum();
-                        int today =
-                                (int)
-                                        reservationData.stream()
-                                                .filter(r ->
-                                                        !r.cancelled()
-                                                                && r.date().equals(LocalDate.now()))
-                                                .count();
-                        adminDashboard.setStats(active.size(), today, unpaid, revenue);
-                        adminDashboard.setRecentReservations(
-                                reservationData.stream()
-                                        .sorted(
-                                                java.util.Comparator.comparing(
-                                                                Reservation::createdAt)
-                                                        .reversed())
-                                        .limit(5)
-                                        .toList());
+                        adminDashboard.setDashboardData(fieldData, reservationData);
                         adminReservationPanel.setReservations(reservationData);
                         reportPanel.setReportData(reservationData);
                     }
@@ -472,12 +459,14 @@ public class MainFrame extends JFrame {
     }
 
     private void showPage(String page) {
+        if ("A_TOOLS".equals(page)) adminTools.reload();
         contentLayout.show(contentPanel, page);
         int index = switch (page) {
             case "C_FIELDS", "C_FIELD_DETAIL", "A_FIELDS", "A_ADD_FIELD" -> 1;
             case "C_SLOTS", "C_RESERVATION", "A_SCHEDULE" -> 2;
             case "C_HISTORY", "C_CHANGE_PAYMENT", "C_PAYMENT", "A_RESERVATIONS" -> 3;
             case "A_REPORT", "C_PROFILE" -> 4;
+            case "A_TOOLS" -> 5;
             default -> 0;
         };
         sidebar.setSelected(index);
@@ -502,6 +491,7 @@ public class MainFrame extends JFrame {
         editingReservationId = null;
         fieldData = List.of();
         reservationData = List.of();
+        historyPanel.setFields(List.of());
         historyPanel.setReservations(List.of());
         slotSelectionPanel.clearSlots();
         showAuth();

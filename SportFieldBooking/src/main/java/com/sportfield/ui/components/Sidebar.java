@@ -34,7 +34,7 @@ public class Sidebar extends JPanel {
         top.add(wordmark);
 
         String[] labels = "ADMIN".equals(role)
-                ? new String[]{"Dashboard", "Kelola Lapangan", "Kelola Jadwal", "Reservasi", "Laporan"}
+                ? new String[]{"Dashboard", "Kelola Lapangan", "Kelola Jadwal", "Reservasi", "Laporan", "Administrasi"}
                 : new String[]{"Dashboard", "Lapangan", "Cari Jadwal", "Riwayat", "Profil"};
         for (int i = 0; i < labels.length; i++) {
             JButton item = new JButton(labels[i]);
@@ -95,9 +95,10 @@ public class Sidebar extends JPanel {
             Color background = active ? Theme.PRIMARY_LIGHT : Theme.BG_SIDEBAR;
             item.setBackground(background);
             item.setForeground(active ? Theme.PRIMARY : Theme.TEXT_SIDEBAR);
-            item.putClientProperty("FlatLaf.style",
-                    "arc: 16; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0;"
-                    + " hoverBackground: #E7EBE6; pressedBackground: #DFE6DF;");
+            item.putClientProperty("JComponent.arc", "16");
+            item.putClientProperty("JComponent.background", active ? "#E7EBE6" : null);
+            item.putClientProperty("JComponent.hoverBackground", "#E7EBE6");
+            item.putClientProperty("JComponent.pressedBackground", "#DFE6DF");
         }
     }
 }

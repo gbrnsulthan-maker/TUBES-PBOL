@@ -36,8 +36,10 @@ public final class FieldService {
                         input.closing(),
                         input.active(),
                         input.description(),
-                        photo);
+                        photo, input.location(), input.facilities(), input.surface());
         return db.transaction(c -> {
+            if (!new CategoryRepository().active(c, f.type().name()) && f.active())
+                throw new IllegalArgumentException("Kategori tidak aktif.");
             for (SportField other : fields.findAll(c)) {
                 if (!other.id().equals(f.id()) && other.name().equalsIgnoreCase(f.name()))
                     throw new IllegalArgumentException("Nama lapangan sudah digunakan.");
@@ -67,7 +69,7 @@ public final class FieldService {
                             f.closing(),
                             false,
                             f.description(),
-                            f.photoPath()));
+                            f.photoPath(), f.location(), f.facilities(), f.surface()));
             return null;
         });
     }
@@ -164,11 +166,12 @@ public final class FieldService {
     }
 
     private static String defaultPhoto(SportField.SportType type) {
-        return switch (type) {
-            case BADMINTON -> "classpath:/images/badminton.jpg";
-            case FUTSAL -> "classpath:/images/futsal.jpg";
-            case BASKETBALL -> "classpath:/images/basketball.jpg";
-            case TENNIS -> "classpath:/images/tennis.jpg";
+        return switch (type.name()) {
+            case "BADMINTON" -> "classpath:/images/badminton.jpg";
+            case "FUTSAL" -> "classpath:/images/futsal.jpg";
+            case "BASKETBALL" -> "classpath:/images/basketball.jpg";
+            case "TENNIS" -> "classpath:/images/tennis.jpg";
+            default -> "";
         };
     }
 
@@ -190,4 +193,29 @@ public final class FieldService {
                 description,
                 photoPath);
     }
+
+ public List<Category> categories() {return db.read(c->new CategoryRepository().list(c));}
+ public void saveCategory(User admin,String oldName,String name,boolean active) {
+  AuthService.requireAdmin(admin);
+  String clean=name==null?"":name.trim().toUpperCase(Locale.ROOT);
+  if(clean.length()<2||clean.length()>80)throw new IllegalArgumentException("Nama kategori harus 2–80 karakter.");
+  db.transaction(c->{new CategoryRepository().save(c,oldName,clean,active);return null;});
+ }
+ public List<OpeningHours> schedule(String fieldId) {
+  return db.read(c->{SportField f=fields.find(c,fieldId);if(f==null)throw new IllegalArgumentException("Lapangan tidak ditemukan.");return new ScheduleRepository().list(c,f);});
+ }
+ public void saveSchedule(User admin,String fieldId,List<OpeningHours> hours) {
+  AuthService.requireAdmin(admin);
+  if(hours.size()!=7||hours.stream().map(OpeningHours::weekday).distinct().count()!=7)throw new IllegalArgumentException("Jadwal harus mencakup tujuh hari.");
+  db.transaction(c->{
+   if(fields.find(c,fieldId)==null)throw new IllegalArgumentException("Lapangan tidak ditemukan.");
+   for(Reservation r:reservations.findAll(c,null)) {
+    if(!r.fieldId().equals(fieldId)||r.cancelled()||!r.date().atTime(r.end()).isAfter(java.time.LocalDateTime.now()))continue;
+    OpeningHours h=hours.stream().filter(row->row.weekday()==r.date().getDayOfWeek().getValue()).findFirst().orElseThrow();
+    if(h.closed()||r.start().isBefore(h.opening())||r.end().isAfter(h.closing()))throw new IllegalArgumentException("Jadwal memotong reservasi aktif.");
+   }
+   ScheduleRepository repo=new ScheduleRepository();for(OpeningHours h:hours)repo.save(c,fieldId,h);return null;
+  });
+ }
+
 }

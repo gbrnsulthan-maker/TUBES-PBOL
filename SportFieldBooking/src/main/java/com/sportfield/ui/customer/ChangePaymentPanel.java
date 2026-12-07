@@ -25,6 +25,8 @@ public class ChangePaymentPanel extends JPanel {
     private JLabel transferStatusLabel;
 
     private boolean transferSelected = false;
+    private final JComboBox<com.sportfield.model.PaymentMethod> methodCombo = new JComboBox<>(com.sportfield.model.PaymentMethod.values());
+    private final JLabel currentMethodLabel = new JLabel();
 
     private Consumer<String> onConfirm;
     private Runnable onBack;
@@ -127,7 +129,7 @@ public class ChangePaymentPanel extends JPanel {
         card.add(currentTitle);
         card.add(Box.createVerticalStrut(10));
 
-        card.add(createMethodCard("Tunai", "Pembayaran dilakukan langsung di kasir.", false));
+        currentMethodLabel.setFont(Theme.FONT_BODY);currentMethodLabel.setAlignmentX(LEFT_ALIGNMENT);card.add(currentMethodLabel);
 
         card.add(Box.createVerticalStrut(16));
 
@@ -140,24 +142,9 @@ public class ChangePaymentPanel extends JPanel {
         card.add(newTitle);
         card.add(Box.createVerticalStrut(10));
 
-        transferCard =
-                createMethodCard(
-                        "Transfer (SIMULASI)",
-                        "Konfirmasi simulasi; tidak ada uang yang dikirim ke bank.",
-                        true);
-
-        transferCard.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-        transferCard.addMouseListener(
-                new MouseAdapter() {
-                    @Override
-                    public void mouseClicked(MouseEvent e) {
-                        transferSelected = true;
-                        updateTransferCard();
-                    }
-                });
-
-        card.add(transferCard);
+        methodCombo.setFont(Theme.FONT_BODY);methodCombo.setMaximumSize(new Dimension(Integer.MAX_VALUE,40));methodCombo.setAlignmentX(LEFT_ALIGNMENT);
+        card.add(methodCombo);
+        JLabel waiting = new JLabel("Semua metode menunggu verifikasi admin.");waiting.setFont(Theme.FONT_BODY);waiting.setAlignmentX(LEFT_ALIGNMENT);card.add(waiting);
         card.add(Box.createVerticalStrut(22));
 
         // Buttons
@@ -170,7 +157,7 @@ public class ChangePaymentPanel extends JPanel {
         RoundedButton backButton = new RoundedButton("Kembali", RoundedButton.Style.OUTLINE);
 
         RoundedButton payButton =
-                new RoundedButton("Simulasikan Pembayaran", RoundedButton.Style.PRIMARY);
+                new RoundedButton("Simpan Metode", RoundedButton.Style.PRIMARY);
 
         backButton.addActionListener(e -> {
             if (onBack != null) {
@@ -179,25 +166,16 @@ public class ChangePaymentPanel extends JPanel {
         });
 
         payButton.addActionListener(e -> {
-            if (!transferSelected) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Silakan pilih metode Pembayaranterlebih dahulu.",
-                        "Metode Pembayaran",
-                        JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-
             int result =
                     JOptionPane.showConfirmDialog(
                             this,
-                            "Apakah Anda yakin ingin melanjutkan pembayaran melalui Transfer?",
+                            "Simpan metode pembayaran baru?",
                             "Konfirmasi Pembayaran",
                             JOptionPane.YES_NO_OPTION,
                             JOptionPane.QUESTION_MESSAGE);
 
             if (result == JOptionPane.YES_OPTION && onConfirm != null) {
-                onConfirm.accept("TRANSFER");
+                onConfirm.accept(((com.sportfield.model.PaymentMethod)methodCombo.getSelectedItem()).name());
             }
         });
 
@@ -279,29 +257,6 @@ public class ChangePaymentPanel extends JPanel {
     }
 
     // Memperbarui tampilan ketika Transfer diklik
-    private void updateTransferCard() {
-        if (transferSelected) {
-            transferCard.setBorder(
-                    BorderFactory.createCompoundBorder(
-                            new LineBorder(Theme.PRIMARY, 2, true),
-                            new EmptyBorder(11, 13, 11, 13)));
-
-            transferStatusLabel.setText("✓ Dipilih");
-            transferStatusLabel.setForeground(Theme.PRIMARY);
-
-        } else {
-            transferCard.setBorder(
-                    BorderFactory.createCompoundBorder(
-                            new LineBorder(Theme.BORDER, 1, true),
-                            new EmptyBorder(12, 14, 12, 14)));
-
-            transferStatusLabel.setText("Belum dipilih");
-            transferStatusLabel.setForeground(Theme.TEXT_SECONDARY);
-        }
-
-        transferCard.repaint();
-    }
-
     private JSeparator createSeparator() {
         JSeparator separator = new JSeparator();
         separator.setForeground(Theme.BORDER);
@@ -319,11 +274,9 @@ public class ChangePaymentPanel extends JPanel {
         timeLabel.setText(time);
         amountLabel.setText(com.sportfield.ui.DisplayFormat.money(total).replaceFirst("^", "Rp "));
 
-        transferSelected = false;
+        currentMethodLabel.setText(currentMethod);
+        methodCombo.setSelectedItem(com.sportfield.model.PaymentMethod.valueOf(currentMethod));
 
-        transferStatusLabel = (JLabel) transferCard.getClientProperty("statusLabel");
-
-        updateTransferCard();
     }
 
     public void setOnConfirm(Consumer<String> action) {

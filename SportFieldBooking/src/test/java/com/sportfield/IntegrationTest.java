@@ -9,7 +9,7 @@ import java.nio.file.*;
 import java.time.*;
 import java.util.concurrent.*;
 
-/** Executable tests against real SQLite files, never the user's database. */
+/** Executable tests against isolated MySQL schemas, never the user's database. */
 public class IntegrationTest {
     private static int checks;
 
@@ -32,18 +32,22 @@ public class IntegrationTest {
         if (args.length > 0) {
             Database reopened = new Database(Path.of(args[0]));
             reopened.initialize();
-            User user = new AuthService(reopened).login("alice@example.com", "secret123");
+            AuthService auth = new AuthService(reopened);
+            User user = auth.login("alice@example.com", "restart123");
             var history = new BookingService(reopened).list(user);
             check(
-                    history.size() >= 4
+                    user.name().equals("Alice Baru")
+                            && user.phone().equals("081299998888")
+                            && history.size() >= 4
                             && history.stream()
                                     .anyMatch(r -> r.payment().status() == Payment.Status.LUNAS),
-                    "Persistence in fresh JVM");
+                    "Profile, password, and reservation persistence in fresh JVM");
+            rejected(() -> auth.login("alice@example.com", "secret123"), "old password after restart");
             System.out.println("PASS: persistence in fresh JVM");
             return;
         }
         Path path = Files.createTempDirectory("sportfield-integration-");
-        Database db = new Database(path);
+        Database db = TestDatabases.create(path);
         db.initialize();
         AuthService auth = new AuthService(db);
         auth.createInitialAdmin();
@@ -161,10 +165,12 @@ public class IntegrationTest {
                 "schedule cuts existing reservation");
         check(!bookings.availability(edited.id(), date).slots()[1], "Blocked availability");
         bookings.cancel(alice, cash.id());
+        check(!bookings.availability(edited.id(), date).slots()[1], "Cancellation request retains slot");
+        bookings.approveCancellation(admin,cash.id());
         check(bookings.availability(edited.id(), date).slots()[1], "Cancellation releases slot");
         Reservation transfer = bookings.book(alice, request, PaymentMethod.TRANSFER);
-        check(transfer.payment().status() == Payment.Status.LUNAS, "Simulated transfer");
-        rejected(() -> bookings.cancel(alice, transfer.id()), "paid cancellation");
+        check(transfer.payment().status() == Payment.Status.BELUM_DIBAYAR, "Transfer requires approval");
+        bookings.verifyPayment(admin,transfer.id(),true,"Verified transfer");
         Reservation later =
                 bookings.book(
                         alice,
@@ -188,15 +194,14 @@ public class IntegrationTest {
                 bookings.changePayment(alice, changed.id(), PaymentMethod.TRANSFER)
                                 .payment()
                                 .status()
-                        == Payment.Status.LUNAS,
-                "Change payment");
+                        == Payment.Status.BELUM_DIBAYAR,
+                "Change payment waits for approval");
 
         int before = bookings.list(admin).size();
         db.transaction(c -> {
             try (var s = c.createStatement()) {
                 s.execute(
-                        "CREATE TRIGGER fail_payment BEFORE INSERT ON payments BEGIN SELECT"
-                            + " RAISE(ABORT,'test rollback'); END");
+                        "CREATE TRIGGER fail_payment BEFORE INSERT ON payments FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test rollback'");
             }
             return null;
         });
@@ -260,6 +265,21 @@ public class IntegrationTest {
                 aliceUpdated.name().equals("Alice Baru")
                         && aliceUpdated.phone().equals("081299998888"),
                 "Profile update failed");
+        rejected(
+                () -> auth.updateProfile(aliceUpdated, "A", "081299998888"),
+                "profile name validation");
+        rejected(
+                () -> auth.updateProfile(aliceUpdated, "Alice Baru", "123"),
+                "profile phone validation");
+        check(
+                auth.login("alice@example.com", "secret123").name().equals("Alice Baru"),
+                "Invalid profile data changed the stored customer");
+        check(
+                auth.login("bob@example.com", "secret123").name().equals("Bobby"),
+                "Alice profile update changed another customer's account");
+        rejected(
+                () -> auth.changePassword(aliceUpdated, "secret123", "newpass1", "mismatch"),
+                "password confirmation mismatch");
         rejected(
                 () -> auth.changePassword(aliceUpdated, "wrongpass", "newpass1", "newpass1"),
                 "wrong old password");
@@ -347,30 +367,10 @@ public class IntegrationTest {
                                 1,
                                 activeField.hourlyRate()),
                         PaymentMethod.TRANSFER);
-        check(rebooked.status() == Reservation.Status.DIKONFIRMASI, "Rebooking freed slot failed");
+        check(rebooked.status() == Reservation.Status.MENUNGGU_PEMBAYARAN, "Rebooking freed slot failed");
 
         // 4) Legacy DB migration preserves existing data and adds KEDALUWARSA constraint
-        Path legacyDir = Files.createTempDirectory("sportfield-legacy-");
-        Database legacyDb = new Database(legacyDir);
-        legacyDb.transaction(c -> {
-            try (var s = c.createStatement()) {
-                s.executeUpdate(
-                        "CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL COLLATE NOCASE UNIQUE, phone TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('ADMIN','CUSTOMER')))");
-                s.executeUpdate(
-                        "CREATE TABLE fields (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, type TEXT NOT NULL CHECK(type IN ('BADMINTON','FUTSAL','BASKETBALL','TENNIS')), hourly_rate INTEGER NOT NULL CHECK(hourly_rate BETWEEN 1 AND 1000000000), opening TEXT NOT NULL, closing TEXT NOT NULL CHECK(opening < closing), active INTEGER NOT NULL CHECK(active IN (0,1)), description TEXT NOT NULL, photo_path TEXT NOT NULL)");
-                s.executeUpdate(
-                        "CREATE TABLE reservations (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), field_id TEXT NOT NULL REFERENCES fields(id), field_name TEXT NOT NULL, date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT NOT NULL, hourly_rate INTEGER NOT NULL CHECK(hourly_rate > 0), status TEXT NOT NULL CHECK(status IN ('MENUNGGU_PEMBAYARAN','DIKONFIRMASI','SELESAI','DIBATALKAN')), created_at TEXT NOT NULL, CHECK(start_time < end_time))");
-                s.executeUpdate(
-                        "CREATE TABLE payments (reservation_id TEXT PRIMARY KEY REFERENCES reservations(id), method TEXT NOT NULL CHECK(method IN ('TUNAI','TRANSFER')), status TEXT NOT NULL CHECK(status IN ('BELUM_DIBAYAR','LUNAS','DIBATALKAN')), paid_at TEXT)");
-            }
-            return null;
-        });
-        new AuthService(legacyDb).createInitialAdmin();
-        new FieldService(legacyDb).seedFields();
-        legacyDb.initialize();
-        check(
-                new AuthService(legacyDb).login("admin@sportfield.com", "admin123").isAdmin(),
-                "Legacy DB data lost during migration");
+        MysqlMigrationTest.run();
 
         Path originalPhoto = path.resolve("original.png");
         javax.imageio.ImageIO.write(
@@ -396,29 +396,16 @@ public class IntegrationTest {
                         && Files.isRegularFile(path.resolve(withPhoto.photoPath())),
                 "Photo copied with relative path");
         Path relocated = Files.createTempDirectory("sportfield-relocated-");
-        Files.copy(path.resolve("sportfield.db"), relocated.resolve("sportfield.db"));
+        Files.copy(path.resolve("mysql.properties"), relocated.resolve("mysql.properties"));
         Files.createDirectories(relocated.resolve("photos"));
         Files.copy(path.resolve(withPhoto.photoPath()), relocated.resolve(withPhoto.photoPath()));
         new FieldService(new Database(relocated)).save(admin, withPhoto);
         check(
                 Files.isRegularFile(relocated.resolve(withPhoto.photoPath())),
                 "Relocated database and photo");
-        check(
-                db.read(c -> {
-                    try (var p = c.prepareStatement("PRAGMA foreign_key_check");
-                            var r = p.executeQuery()) {
-                        return !r.next();
-                    }
-                }),
-                "Foreign key integrity");
-        check(
-                db.read(c -> {
-                    try (var p = c.prepareStatement("PRAGMA integrity_check");
-                            var r = p.executeQuery()) {
-                        return r.next() && "ok".equals(r.getString(1));
-                    }
-                }),
-                "SQLite integrity");
+        check(db.read(c->{try(var st=c.createStatement();var r=st.executeQuery("SELECT COUNT(*) FROM reservations r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN fields f ON f.id=r.field_id LEFT JOIN payments p ON p.reservation_id=r.id WHERE u.id IS NULL OR f.id IS NULL OR p.reservation_id IS NULL")){return r.next()&&r.getInt(1)==0;}}),"MySQL relation integrity");
+        User aliceForRestart = auth.login("alice@example.com", "secret123");
+        auth.changePassword(aliceForRestart, "secret123", "restart123", "restart123");
         Process child =
                 new ProcessBuilder(
                                 Path.of(System.getProperty("java.home"), "bin", "java.exe")

@@ -17,7 +17,7 @@ public final class FieldRepository {
                 LocalTime.parse(r.getString("closing")),
                 r.getBoolean("active"),
                 r.getString("description"),
-                r.getString("photo_path"));
+                r.getString("photo_path"), r.getString("location"), r.getString("facilities"), r.getString("surface"));
     }
 
     public List<SportField> findAll(Connection c) throws SQLException {
@@ -42,10 +42,11 @@ public final class FieldRepository {
         try (PreparedStatement p =
                 c.prepareStatement(
                         """
-                        INSERT INTO fields VALUES (?,?,?,?,?,?,?,?,?)
-                        ON CONFLICT(id) DO UPDATE SET name=excluded.name,type=excluded.type,hourly_rate=excluded.hourly_rate,
-                            opening=excluded.opening,closing=excluded.closing,active=excluded.active,
-                            description=excluded.description,photo_path=excluded.photo_path
+                        INSERT INTO fields VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                        ON DUPLICATE KEY UPDATE name=VALUES(name),type=VALUES(type),hourly_rate=VALUES(hourly_rate),
+                            opening=VALUES(opening),closing=VALUES(closing),active=VALUES(active),
+                            description=VALUES(description),photo_path=VALUES(photo_path),
+                            location=VALUES(location),facilities=VALUES(facilities),surface=VALUES(surface)
                         """)) {
             p.setString(1, f.id());
             p.setString(2, f.name());
@@ -56,6 +57,7 @@ public final class FieldRepository {
             p.setBoolean(7, f.active());
             p.setString(8, f.description());
             p.setString(9, f.photoPath());
+            p.setString(10, f.location()); p.setString(11, f.facilities()); p.setString(12, f.surface());
             p.executeUpdate();
         }
     }

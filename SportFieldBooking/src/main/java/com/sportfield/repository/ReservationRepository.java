@@ -142,8 +142,8 @@ public final class ReservationRepository {
         try (PreparedStatement p =
                 c.prepareStatement(
                         """
-                        INSERT INTO payments VALUES (?,?,?,?) ON CONFLICT(reservation_id)
-                        DO UPDATE SET method=excluded.method,status=excluded.status,paid_at=excluded.paid_at
+                        INSERT INTO payments VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE
+                        method=VALUES(method),status=VALUES(status),paid_at=VALUES(paid_at)
                         """)) {
             p.setString(1, id);
             p.setString(2, payment.method().name());

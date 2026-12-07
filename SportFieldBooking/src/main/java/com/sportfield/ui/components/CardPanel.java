@@ -74,17 +74,17 @@ public class CardPanel extends JPanel {
         int h = getHeight();
 
         if (drawShadow) {
-            g2.setColor(Theme.SHADOW);
-            g2.fill(new RoundRectangle2D.Float(2, 2, w - 2, h - 2, radius * 2, radius * 2));
+            g2.setColor(new Color(0, 0, 0, 8));
+            g2.fill(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, radius * 2, radius * 2));
         }
 
         g2.setColor(getBackground());
         g2.fill(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, radius * 2, radius * 2));
 
         if (drawOutline) {
-            g2.setColor(Theme.BORDER);
-            g2.setStroke(new BasicStroke(1f));
-            g2.draw(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, radius * 2, radius * 2));
+            g2.setColor(new Color(229, 231, 235, 100));
+            g2.setStroke(new BasicStroke(0.5f));
+            g2.draw(new RoundRectangle2D.Float(0.25f, 0.25f, w - 0.5f, h - 0.5f, radius * 2, radius * 2));
         }
     }
 }

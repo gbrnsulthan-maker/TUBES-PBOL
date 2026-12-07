@@ -24,7 +24,7 @@ public class AdminBookingDialog extends JDialog {
     private final JSpinner dateSpinner;
     private final JPanel slotPanel = new JPanel(new GridLayout(0, 4, 6, 6));
     private final JRadioButton cashRadio = new JRadioButton("Tunai (Menunggu Konfirmasi)", true);
-    private final JRadioButton transferRadio = new JRadioButton("Transfer (Simulasi Lunas)");
+    private final JRadioButton transferRadio = new JRadioButton("Transfer (Menunggu Verifikasi)");
     private final List<JToggleButton> slotButtons = new ArrayList<>();
 
     private BookingService.Availability currentAvailability;

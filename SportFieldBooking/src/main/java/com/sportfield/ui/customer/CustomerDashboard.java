@@ -239,6 +239,7 @@ public class CustomerDashboard extends JPanel {
             case SELESAI -> "Selesai";
             case DIBATALKAN -> "Dibatalkan";
             case KEDALUWARSA -> "Kedaluwarsa";
+            case PENGAJUAN_PEMBATALAN -> "Pengajuan pembatalan";
         };
     }
 

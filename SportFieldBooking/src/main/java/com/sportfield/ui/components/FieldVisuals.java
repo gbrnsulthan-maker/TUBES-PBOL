@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -94,18 +95,40 @@ public final class FieldVisuals {
         BufferedImage out =
                 new BufferedImage(Math.max(1, w), Math.max(1, h), BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
+        drawCover(g, src, 0, 0, out.getWidth(), out.getHeight(), arc, 0.5, 0.5);
+        g.dispose();
+        return out;
+    }
+
+    /** Menggambar crop "cover" membulat dengan titik fokus yang dapat diatur. */
+    public static void drawCover(
+            Graphics2D graphics,
+            BufferedImage src,
+            int x,
+            int y,
+            int w,
+            int h,
+            int arc,
+            double focusX,
+            double focusY) {
+        Objects.requireNonNull(src, "src");
+        if (w <= 0 || h <= 0) return;
+
+        Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(
                 RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.fill(new RoundRectangle2D.Float(0, 0, w, h, arc, arc));
-        g.setComposite(AlphaComposite.SrcIn);
+        g.clip(new RoundRectangle2D.Float(x, y, w, h, arc, arc));
 
         double scale = Math.max((double) w / src.getWidth(), (double) h / src.getHeight());
         int dw = (int) Math.ceil(src.getWidth() * scale);
         int dh = (int) Math.ceil(src.getHeight() * scale);
-        g.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh, null);
+        double cropX = Math.max(0, Math.min(1, focusX));
+        double cropY = Math.max(0, Math.min(1, focusY));
+        int dx = x + (int) Math.round((w - dw) * cropX);
+        int dy = y + (int) Math.round((h - dh) * cropY);
+        g.drawImage(src, dx, dy, dw, dh, null);
         g.dispose();
-        return out;
     }
 
     /**

@@ -4,13 +4,23 @@ import com.formdev.flatlaf.FlatLightLaf;
 import com.sportfield.database.Database;
 import com.sportfield.model.*;
 import com.sportfield.service.*;
+import com.sportfield.ui.DisplayFormat;
 import com.sportfield.ui.MainFrame;
+import com.sportfield.ui.admin.AdminDashboard;
+import com.sportfield.ui.components.CardPanel;
+import com.sportfield.ui.customer.HistoryPanel;
 import com.sportfield.ui.customer.SlotSelectionPanel;
 
+import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Rectangle2D;
 import java.lang.reflect.*;
 import java.nio.file.*;
 import java.time.*;
+import java.util.List;
 import java.util.function.Consumer;
 
 import javax.swing.*;
@@ -20,6 +30,11 @@ public class BaselineSmokeTest {
     private static MainFrame frame;
     private static final java.util.concurrent.atomic.AtomicReference<Throwable>
             asynchronousFailure = new java.util.concurrent.atomic.AtomicReference<>();
+    private static volatile boolean allowProfileDialog;
+    private static volatile boolean allowDashboardDetailDialog;
+    private static volatile boolean allowLogoutConfirmation;
+    private static volatile String observedDialogTitle;
+    private static volatile String observedDialogMessage;
 
     private static Object field(Object target, String name) throws Exception {
         Field f = target.getClass().getDeclaredField(name);
@@ -51,6 +66,74 @@ public class BaselineSmokeTest {
         javax.imageio.ImageIO.write(screenshot, "png", dir.resolve(fileName).toFile());
     }
 
+    private static void saveScreenshotAtSize(String fileName, int width, int height)
+            throws Exception {
+        java.awt.Dimension originalSize = frame.getSize();
+        frame.setSize(width, height);
+        frame.validate();
+        if ("06-customer-profile.png".equals(fileName)) {
+            Object profile = field(frame, "profilePanel");
+            checkTextVisible(
+                    (Container) profile,
+                    "Kelola informasi akun dan keamanan untuk pengalaman reservasi yang lebih aman.");
+            checkTextVisible(
+                    (Container) profile, "Kelola password untuk menjaga keamanan akun Anda.");
+            checkTextVisible(
+                    (Container) profile,
+                    "Seluruh data pemesanan dan status reservasi Anda dapat dilihat melalui menu Riwayat.");
+            checkTextVisible(
+                    (Container) profile,
+                    "Detail dan bukti reservasi dapat dilihat setelah pemesanan berhasil dibuat melalui menu Riwayat.");
+        }
+        if (fileName.startsWith("07-admin-dashboard")) {
+            AdminDashboard dashboard = (AdminDashboard) field(frame, "adminDashboard");
+            for (String text :
+                    List.of(
+                            "Dashboard Admin",
+                            "Dashboard SportField",
+                            "Total Lapangan",
+                            "Reservasi Hari Ini",
+                            "Menunggu Konfirmasi",
+                            "Total Pendapatan",
+                            "Statistik Reservasi (7 Hari Terakhir)",
+                            "Semua status menurut tanggal bermain.",
+                            "Status Reservasi",
+                            "Jumlah reservasi menurut status terkini.",
+                            "Reservasi Terbaru",
+                            "Ringkasan Reservasi Terbaru",
+                            "Status terkini; urut waktu dibuat.")) {
+                checkLabelVisible(dashboard, text);
+            }
+        }
+        if ("08-admin-reservations.png".equals(fileName)) {
+            JPanel reservations = (JPanel) field(frame, "adminReservationPanel");
+            JButton detail = findButton(reservations, "Lihat Detail");
+            check(
+                    detail != null && detail.isVisible() && detail.getHeight() >= 38,
+                    "Reservation actions are not visible at 1366x768");
+        }
+        if ("09-admin-report.png".equals(fileName)) {
+            Container report = (Container) field(frame, "reportPanel");
+            for (String text :
+                    List.of(
+                            "Laporan",
+                            "Reservasi dan pendapatan lunas menurut tanggal bermain.",
+                            "Total Reservasi",
+                            "Pendapatan Lunas",
+                            "Rata-rata per Hari",
+                            "Daftar Reservasi")) {
+                checkLabelVisible(report, text);
+            }
+            JTable reportTable = (JTable) field(report, "table");
+            check(
+                    reportTable.getWidth() > 900 && reportTable.getTableHeader().getHeight() > 0,
+                    "Report table is not laid out at usable screen bounds");
+        }
+        saveScreenshot(fileName);
+        frame.setSize(originalSize);
+        frame.validate();
+    }
+
     private static void showPage(String page) throws Exception {
         Method m = MainFrame.class.getDeclaredMethod("showPage", String.class);
         m.setAccessible(true);
@@ -72,6 +155,352 @@ public class BaselineSmokeTest {
                 throw new RuntimeException(e);
             }
         });
+    }
+
+    private static JButton findButton(Container container, String text) {
+        for (Component component : container.getComponents()) {
+            if (component instanceof JButton button && text.equals(button.getText())) return button;
+            if (component instanceof Container child) {
+                JButton found = findButton(child, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static JLabel findLabel(Container container, String text) {
+        for (Component component : container.getComponents()) {
+            if (component instanceof JLabel label && text.equals(label.getText())) return label;
+            if (component instanceof Container child) {
+                JLabel found = findLabel(child, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static JOptionPane findOptionPane(Container container) {
+        if (container instanceof JOptionPane pane) return pane;
+        for (Component component : container.getComponents()) {
+            if (component instanceof Container child) {
+                JOptionPane found = findOptionPane(child);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static void checkTextVisible(Container container, String text) throws Exception {
+        JTextArea area = findTextArea(container, text);
+        check(area != null, "Expected wrapped text missing: " + text);
+        Rectangle2D lastCharacter =
+                area.modelToView2D(area.getDocument().getLength() - 1);
+        check(
+                lastCharacter != null
+                        && lastCharacter.getMinX() >= 0
+                        && lastCharacter.getMaxX() <= area.getWidth()
+                        && lastCharacter.getMinY() >= 0
+                        && lastCharacter.getMaxY() <= area.getHeight(),
+                "Wrapped text clipped at 1366x768: " + text);
+    }
+
+    private static void checkLabelVisible(Container container, String text) {
+        JLabel label = findLabel(container, text);
+        check(label != null, "Expected dashboard label missing: " + text);
+        check(
+                label.getWidth() >= label.getPreferredSize().width
+                        && label.getHeight() >= label.getPreferredSize().height,
+                "Dashboard label clipped at 1366x768: "
+                        + text
+                        + " ("
+                        + label.getWidth()
+                        + "x"
+                        + label.getHeight()
+                        + " < "
+                        + label.getPreferredSize()
+                        + ")");
+    }
+
+    private static JTextArea findTextArea(Container container, String text) {
+        for (Component component : container.getComponents()) {
+            if (component instanceof JTextArea area && text.equals(area.getText())) return area;
+            if (component instanceof Container child) {
+                JTextArea found = findTextArea(child, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static void waitForProfileDialog() throws Exception {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (allowProfileDialog && System.nanoTime() < deadline) Thread.sleep(20);
+        check(!allowProfileDialog, "Expected profile feedback dialog did not close");
+    }
+
+    private static void waitForDashboardDetailDialog() throws Exception {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (allowDashboardDetailDialog && System.nanoTime() < deadline) Thread.sleep(20);
+        check(!allowDashboardDetailDialog, "Expected reservation detail dialog did not close");
+    }
+
+    private static void waitForLogoutConfirmation() throws Exception {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (allowLogoutConfirmation && System.nanoTime() < deadline) Thread.sleep(20);
+        check(!allowLogoutConfirmation, "Expected logout confirmation dialog did not close");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void assertDashboardData(
+            AdminDashboard dashboard, List<SportField> fields, List<Reservation> reservations)
+            throws Exception {
+        LocalDate today = LocalDate.now();
+        int activeFields = (int) fields.stream().filter(SportField::active).count();
+        long todayCount =
+                reservations.stream()
+                        .filter(r -> r.date().equals(today))
+                        .filter(
+                                r ->
+                                        r.displayStatus() != Reservation.Status.DIBATALKAN
+                                                && r.displayStatus()
+                                                        != Reservation.Status.KEDALUWARSA)
+                        .count();
+        long pendingCount =
+                reservations.stream()
+                        .filter(
+                                r ->
+                                        r.status() == Reservation.Status.MENUNGGU_PEMBAYARAN
+                                                && r.payment().method() == PaymentMethod.TUNAI
+                                                && r.payment().status()
+                                                        == Payment.Status.BELUM_DIBAYAR
+                                                && !r.isPaymentExpired())
+                        .count();
+        long revenue =
+                reservations.stream()
+                        .filter(r -> r.payment().status() == Payment.Status.LUNAS)
+                        .mapToLong(Reservation::total)
+                        .sum();
+
+        check(
+                ((JLabel) field(dashboard, "lblTotalLapangan"))
+                        .getText()
+                        .equals(Integer.toString(activeFields)),
+                "Active field statistic mismatch");
+        check(
+                ((JLabel) field(dashboard, "lblReservasiHariIni"))
+                        .getText()
+                        .equals(Long.toString(todayCount)),
+                "Today reservation statistic mismatch");
+        check(
+                ((JLabel) field(dashboard, "lblMenungguKonfirmasi"))
+                        .getText()
+                        .equals(Long.toString(pendingCount)),
+                "Cash confirmation statistic mismatch");
+        check(
+                ((JLabel) field(dashboard, "lblPendapatan"))
+                        .getText()
+                        .equals("Rp " + DisplayFormat.money(revenue)),
+                "Paid revenue statistic mismatch");
+
+        LocalDate firstDay = today.minusDays(6);
+        Object lineChart = field(dashboard, "reservationChart");
+        List<LocalDate> dates = (List<LocalDate>) field(lineChart, "dates");
+        List<Integer> counts = (List<Integer>) field(lineChart, "counts");
+        check(
+                dates.size() == 7
+                        && dates.get(0).equals(firstDay)
+                        && dates.get(6).equals(today)
+                        && counts.size() == 7,
+                "Reservation chart does not contain the seven calendar days through today");
+        for (int i = 0; i < dates.size(); i++) {
+            LocalDate day = dates.get(i);
+            int expected =
+                    (int)
+                            reservations.stream()
+                                    .filter(r -> r.date().equals(day))
+                                    .count();
+            check(counts.get(i) == expected, "Reservation chart count mismatch on " + day);
+        }
+
+        java.util.EnumMap<Reservation.Status, Integer> expectedStatuses =
+                new java.util.EnumMap<>(Reservation.Status.class);
+        for (Reservation.Status status : Reservation.Status.values()) expectedStatuses.put(status, 0);
+        reservations.forEach(r -> expectedStatuses.merge(r.displayStatus(), 1, Integer::sum));
+        Object statusChart = field(dashboard, "statusChart");
+        JPanel legend = (JPanel) field(statusChart, "legend");
+        check(
+                field(statusChart, "statusCounts").equals(expectedStatuses)
+                        && ((int) field(statusChart, "total")) == reservations.size(),
+                "Donut status counts or total mismatch");
+        for (int i = 0; i < Reservation.Status.values().length; i++) {
+            Reservation.Status status = switch (i) {
+                case 0 -> Reservation.Status.DIKONFIRMASI;
+                case 1 -> Reservation.Status.MENUNGGU_PEMBAYARAN;
+                case 2 -> Reservation.Status.SELESAI;
+                case 3 -> Reservation.Status.DIBATALKAN;
+                case 4 -> Reservation.Status.KEDALUWARSA;
+                default -> Reservation.Status.PENGAJUAN_PEMBATALAN;
+            };
+            int count = expectedStatuses.get(status);
+            int percent =
+                    reservations.isEmpty()
+                            ? 0
+                            : (int) Math.round(count * 100.0 / reservations.size());
+            JPanel legendRow = (JPanel) legend.getComponent(i * 2);
+            JLabel legendValue =
+                    (JLabel)
+                            ((BorderLayout) legendRow.getLayout())
+                                    .getLayoutComponent(BorderLayout.EAST);
+            check(
+                    legendValue.getText().equals(count + "  (" + percent + "%)"),
+                    "Donut legend count or percentage mismatch for " + status);
+        }
+
+        List<Reservation> expectedRecent =
+                reservations.stream()
+                        .sorted(
+                                java.util.Comparator.comparing(Reservation::createdAt)
+                                        .reversed()
+                                        .thenComparing(Reservation::id))
+                        .limit(5)
+                        .toList();
+        List<Reservation> actualRecent = (List<Reservation>) field(dashboard, "recentData");
+        JTable table = (JTable) field(dashboard, "reservationTable");
+        check(
+                actualRecent.equals(expectedRecent) && table.getRowCount() == expectedRecent.size(),
+                "Recent reservation table is not ordered by creation time");
+    }
+
+    private static Reservation dashboardFixture(
+            String id,
+            LocalDate date,
+            Reservation.Status status,
+            PaymentMethod method,
+            Payment.Status paymentStatus,
+            LocalDateTime createdAt) {
+        return new Reservation(
+                id,
+                "test-customer",
+                "Test Customer",
+                "test-field",
+                "Lapangan Test",
+                date,
+                LocalTime.of(18, 0),
+                LocalTime.of(19, 0),
+                100_000,
+                status,
+                new Payment(method, paymentStatus, paymentStatus == Payment.Status.LUNAS ? createdAt : null),
+                createdAt);
+    }
+
+    private static void verifyDashboardEdgeCases() throws Exception {
+        AdminDashboard dashboard = new AdminDashboard();
+        List<SportField> fields =
+                List.of(
+                        new SportField(
+                                "active",
+                                "Lapangan Aktif",
+                                SportField.SportType.FUTSAL,
+                                100_000,
+                                LocalTime.of(6, 0),
+                                LocalTime.of(23, 0),
+                                true,
+                                "",
+                                ""),
+                        new SportField(
+                                "inactive",
+                                "Lapangan Nonaktif",
+                                SportField.SportType.TENNIS,
+                                100_000,
+                                LocalTime.of(6, 0),
+                                LocalTime.of(23, 0),
+                                false,
+                                "",
+                                ""));
+        dashboard.setDashboardData(List.of(), List.of());
+        assertDashboardData(dashboard, List.of(), List.of());
+        check(
+                ((JLabel) field(dashboard, "lblTotalLapangan")).getText().equals("0")
+                        && ((JLabel) field(dashboard, "lblPendapatan")).getText().equals("Rp 0")
+                        && ((JTable) field(dashboard, "reservationTable")).getRowCount() == 0,
+                "Empty admin dashboard did not render zero/empty states");
+        Object emptyStatus = field(dashboard, "statusChart");
+        check(
+                ((int) field(emptyStatus, "total")) == 0
+                        && ((java.util.Map<?, ?>) field(emptyStatus, "statusCounts"))
+                                .values().stream()
+                                .allMatch(value -> ((Integer) value) == 0),
+                "Empty status donut did not safely represent zero categories");
+
+        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        List<Reservation> rows =
+                List.of(
+                        dashboardFixture(
+                                "today-paid",
+                                today,
+                                Reservation.Status.DIKONFIRMASI,
+                                PaymentMethod.TRANSFER,
+                                Payment.Status.LUNAS,
+                                now),
+                        dashboardFixture(
+                                "cash-pending",
+                                today.plusDays(1),
+                                Reservation.Status.MENUNGGU_PEMBAYARAN,
+                                PaymentMethod.TUNAI,
+                                Payment.Status.BELUM_DIBAYAR,
+                                now),
+                        dashboardFixture(
+                                "expired",
+                                today.plusDays(2),
+                                Reservation.Status.MENUNGGU_PEMBAYARAN,
+                                PaymentMethod.TUNAI,
+                                Payment.Status.BELUM_DIBAYAR,
+                                now.minusHours(1)),
+                        dashboardFixture(
+                                "cancelled",
+                                today.plusDays(2),
+                                Reservation.Status.DIBATALKAN,
+                                PaymentMethod.TRANSFER,
+                                Payment.Status.DIBATALKAN,
+                                now.minusDays(1)),
+                        dashboardFixture(
+                                "completed",
+                                today.minusDays(1),
+                                Reservation.Status.SELESAI,
+                                PaymentMethod.TRANSFER,
+                                Payment.Status.LUNAS,
+                                now.minusDays(2)));
+        dashboard.setDashboardData(fields, rows);
+        assertDashboardData(dashboard, fields, rows);
+        check(
+                ((JLabel) field(dashboard, "lblReservasiHariIni")).getText().equals("1")
+                        && ((JLabel) field(dashboard, "lblMenungguKonfirmasi"))
+                                .getText()
+                                .equals("1")
+                        && ((JLabel) field(dashboard, "lblPendapatan"))
+                                .getText()
+                                .equals("Rp 200.000"),
+                "Dashboard edge-case aggregates mismatch");
+    }
+
+    private static int countReservationCards(JPanel panel) {
+        int count = 0;
+        for (Component component : panel.getComponents()) {
+            if (component instanceof CardPanel) count++;
+        }
+        return count;
+    }
+
+    private static String historyStatusLabel(Reservation.Status status) {
+        return switch (status) {
+            case MENUNGGU_PEMBAYARAN -> "Menunggu Pembayaran";
+            case DIKONFIRMASI -> "Dikonfirmasi";
+            case SELESAI -> "Selesai";
+            case DIBATALKAN -> "Dibatalkan";
+            case KEDALUWARSA -> "Kedaluwarsa";
+            case PENGAJUAN_PEMBATALAN -> "Pengajuan pembatalan";
+        };
     }
 
     private static void idle() throws Exception {
@@ -102,7 +531,7 @@ public class BaselineSmokeTest {
         try {
             Path path = Files.createTempDirectory("sportfield-ui-");
             System.setProperty("sportfield.dataDir", path.toString());
-            Database db = new Database(path);
+            Database db = TestDatabases.create(path);
             db.initialize();
             AuthService auth = new AuthService(db);
             auth.createInitialAdmin();
@@ -111,6 +540,7 @@ public class BaselineSmokeTest {
             auth.register("Other", "other@example.com", "081234567891", "secret123", "secret123");
             new FieldService(db).seedFields();
             FlatLightLaf.setup();
+            ui(BaselineSmokeTest::verifyDashboardEdgeCases);
             Thread.setDefaultUncaughtExceptionHandler(
                     (thread, error) -> asynchronousFailure.set(error));
             ui(() ->
@@ -121,11 +551,34 @@ public class BaselineSmokeTest {
                                                 java.awt.Window.getWindows()) {
                                             if (window instanceof java.awt.Dialog
                                                     && window.isVisible()) {
-                                                asynchronousFailure.set(
-                                                        new AssertionError(
-                                                                "Unexpected dialog: "
-                                                                        + ((java.awt.Dialog) window)
-                                                                                .getTitle()));
+                                                if (allowDashboardDetailDialog) {
+                                                    JOptionPane pane =
+                                                            findOptionPane((Container) window);
+                                                    observedDialogTitle =
+                                                            ((java.awt.Dialog) window).getTitle();
+                                                    observedDialogMessage =
+                                                            pane == null
+                                                                    ? ""
+                                                                    : String.valueOf(
+                                                                            pane.getMessage());
+                                                    allowDashboardDetailDialog = false;
+                                                } else if (allowLogoutConfirmation) {
+                                                    JOptionPane pane =
+                                                            findOptionPane((Container) window);
+                                                    if (pane != null) {
+                                                        pane.setValue(JOptionPane.YES_OPTION);
+                                                        allowLogoutConfirmation = false;
+                                                    }
+                                                } else if (allowProfileDialog) {
+                                                    allowProfileDialog = false;
+                                                } else {
+                                                    asynchronousFailure.set(
+                                                            new AssertionError(
+                                                                    "Unexpected dialog: "
+                                                                            + ((java.awt.Dialog)
+                                                                                            window)
+                                                                                    .getTitle()));
+                                                }
                                                 window.dispose();
                                             }
                                         }
@@ -161,10 +614,26 @@ public class BaselineSmokeTest {
                 check(
                         ((JPanel) field(frame, "fieldDetailPanel")).isVisible(),
                         "Detail callback lost");
-                saveScreenshot("03b-customer-detail.png");
+                JPanel detailPanel = (JPanel) field(frame, "fieldDetailPanel");
+                JPanel recommendations = (JPanel) field(detailPanel, "recommendationCards");
+                check(recommendations.getComponentCount() == 3, "Expected three recommendations");
+                JPanel firstRecommendation = (JPanel) recommendations.getComponent(0);
+                JButton openRecommendation =
+                        (JButton)
+                                ((BorderLayout) firstRecommendation.getLayout())
+                                        .getLayoutComponent(BorderLayout.EAST);
+                openRecommendation.doClick();
+                check(
+                        !((SportField) field(detailPanel, "field")).id().equals("f-002"),
+                        "Recommendation did not open its field detail");
+                ((Consumer<String>) field(field(frame, "fieldListPanel"), "onFieldSelected"))
+                        .accept("f-002");
+                saveScreenshotAtSize("03b-customer-detail.png", 1366, 768);
                 SlotSelectionPanel slots = (SlotSelectionPanel) field(frame, "slotSelectionPanel");
                 slots.setSelectedDate(LocalDate.now().plusDays(1));
-                ((Runnable) field(field(frame, "fieldDetailPanel"), "onBook")).run();
+                JButton bookButton = findButton(detailPanel, "Pesan Lapangan");
+                check(bookButton != null, "Reservation button missing from detail page");
+                bookButton.doClick();
             });
             idle();
             ui(() -> {
@@ -176,14 +645,31 @@ public class BaselineSmokeTest {
                 ((Runnable) field(slots, "onBook")).run();
                 BookingRequest request = (BookingRequest) field(frame, "pendingReservation");
                 check(request.duration() * request.quotedRate() == 240000, "Wrong total");
-                saveScreenshot("03d-customer-booking-form.png");
                 Object form = field(frame, "reservationFormPanel");
+                check(
+                        ((JLabel) field(form, "detailFieldNameLabel"))
+                                .getText()
+                                .equals("Lapangan Futsal B"),
+                        "Reservation detail field name missing");
+                check(
+                        ((JLabel) field(form, "summaryFieldNameLabel"))
+                                .getText()
+                                .equals("Lapangan Futsal B"),
+                        "Reservation summary field name missing");
+                check(
+                        ((JLabel) field(form, "detailTotalLabel"))
+                                .getText()
+                                .equals(((JLabel) field(form, "summaryTotalLabel")).getText()),
+                        "Reservation totals differ between cards");
+                saveScreenshot("03d-customer-booking-form.png");
                 ((JRadioButton) field(form, "transferRadio")).doClick();
                 ((Runnable) field(form, "onConfirm")).run();
             });
             idle();
             User student = auth.login("student@example.com", "secret123");
             check(new BookingService(db).list(student).size() == 1, "Booking not stored");
+            new BookingService(db).verifyPayment(auth.login("admin@sportfield.com", "admin123"),
+                    new BookingService(db).list(student).get(0).id(), true, "Transfer test diterima");
             ui(() -> call(frame, "searchAvailableSlots"));
             idle();
             ui(() -> {
@@ -200,9 +686,68 @@ public class BaselineSmokeTest {
             check(studentReservations.size() == 2, "Cash booking not stored");
             String receiptId = studentReservations.get(0).id();
             ui(() -> {
-                Object history = field(frame, "historyPanel");
+                HistoryPanel history = (HistoryPanel) field(frame, "historyPanel");
                 showPage("C_HISTORY");
-                saveScreenshot("04-customer-history.png");
+                @SuppressWarnings("unchecked")
+                List<Reservation> historyRows =
+                        (List<Reservation>) field(frame, "reservationData");
+                JPanel stats = (JPanel) field(history, "statsPanel");
+                check(stats.getComponentCount() == 4, "History summary cards missing");
+                JPanel totalCard = (JPanel) stats.getComponent(0);
+                check(
+                        ((JLabel) totalCard.getComponent(2)).getText()
+                                .equals(Integer.toString(historyRows.size())),
+                        "History total is not based on the loaded customer reservations");
+
+                @SuppressWarnings("unchecked")
+                JComboBox<String> statusFilter =
+                        (JComboBox<String>) field(history, "filterCombo");
+                JTextField search = (JTextField) field(history, "searchField");
+                JPanel cards = (JPanel) field(history, "listPanel");
+                check(statusFilter.getItemCount() == 7, "History status options are incomplete");
+                Reservation cancellationRequest =
+                        dashboardFixture(
+                                "history-cancellation-request",
+                                LocalDate.now().plusDays(2),
+                                Reservation.Status.PENGAJUAN_PEMBATALAN,
+                                PaymentMethod.TRANSFER,
+                                Payment.Status.LUNAS,
+                                LocalDateTime.now());
+                history.setReservations(List.of(cancellationRequest));
+                check(
+                        countReservationCards(cards) == 1
+                                && findLabel(cards, "Pengajuan pembatalan") != null,
+                        "Cancellation request did not render in reservation history");
+                statusFilter.setSelectedItem("Pengajuan pembatalan");
+                check(
+                        countReservationCards(cards) == 1,
+                        "Cancellation-request history filter did not match its status");
+                history.setReservations(historyRows);
+                statusFilter.setSelectedItem("Semua Status");
+                Reservation first = historyRows.get(0);
+                statusFilter.setSelectedItem(historyStatusLabel(first.displayStatus()));
+                search.setText(first.fieldName());
+                check(
+                        countReservationCards(cards) > 0,
+                        "Combined history status and field search returned no matching booking");
+                search.setText("Lapangan yang tidak ada");
+                check(
+                        ((JPanel) field(history, "emptyCard")).isVisible(),
+                        "History no-results state was not displayed");
+                search.setText("");
+                statusFilter.setSelectedItem("Semua Status");
+
+                saveScreenshotAtSize("04-customer-history.png", 1366, 768);
+                history.setReservations(List.of());
+                frame.validate();
+                saveScreenshotAtSize("04b-customer-history-empty.png", 1366, 768);
+                ((JButton) field(history, "emptyAction")).doClick();
+                check(
+                        ((JPanel) field(frame, "fieldListPanel")).isVisible(),
+                        "Empty history CTA did not open the field catalog");
+                showPage("C_HISTORY");
+                history.setReservations(historyRows);
+
                 ((Consumer<String>) field(history, "onReceiptAction")).accept(receiptId);
                 Object payment = field(frame, "paymentPanel");
                 check(((JPanel) payment).isVisible(), "Receipt panel not shown from history");
@@ -214,9 +759,114 @@ public class BaselineSmokeTest {
                 check(
                         ((JTextField) field(profile, "nameField")).getText().equals("Student"),
                         "ProfilePanel not populated with current user");
+                check(
+                        ((JLabel) field(profile, "emailValue"))
+                                .getText()
+                                .equals("student@example.com")
+                                && ((JLabel) field(profile, "roleValue"))
+                                        .getText()
+                                        .equals("Pelanggan")
+                                && ((JLabel) field(profile, "avatar")).getText().equals("S"),
+                        "Profile identity details were not populated");
                 showPage("C_PROFILE");
-                saveScreenshot("06-customer-profile.png");
+                saveScreenshotAtSize("06-customer-profile.png", 1366, 768);
+
+                JPasswordField oldPassword =
+                        (JPasswordField) field(profile, "oldPasswordField");
+                char hiddenEcho = oldPassword.getEchoChar();
+                oldPassword.dispatchEvent(
+                        new MouseEvent(
+                                oldPassword,
+                                MouseEvent.MOUSE_CLICKED,
+                                System.currentTimeMillis(),
+                                0,
+                                oldPassword.getWidth() - 10,
+                                oldPassword.getHeight() / 2,
+                                1,
+                                false));
+                check(oldPassword.getEchoChar() == 0, "Password visibility toggle did not reveal");
+                oldPassword.dispatchEvent(
+                        new MouseEvent(
+                                oldPassword,
+                                MouseEvent.MOUSE_CLICKED,
+                                System.currentTimeMillis(),
+                                0,
+                                oldPassword.getWidth() - 10,
+                                oldPassword.getHeight() / 2,
+                                1,
+                                false));
+                check(
+                        oldPassword.getEchoChar() == hiddenEcho,
+                        "Password visibility toggle did not hide");
+
+                ((JTextField) field(profile, "nameField")).setText("Student Baru");
+                ((JTextField) field(profile, "phoneField")).setText("081234567892");
+                allowProfileDialog = true;
+                check(
+                        findButton((Container) profile, "Simpan Perubahan") != null,
+                        "Profile save button missing");
+                findButton((Container) profile, "Simpan Perubahan").doClick();
             });
+            idle();
+            waitForProfileDialog();
+            ui(() -> {
+                Object profile = field(frame, "profilePanel");
+                check(
+                        ((User) field(frame, "currentUser")).name().equals("Student Baru")
+                                && ((JLabel) field(profile, "avatar"))
+                                        .getText()
+                                        .equals("SB"),
+                        "Profile save did not update the current identity and avatar");
+                check(
+                        ((JLabel)
+                                                field(
+                                                        field(frame, "customerDashboard"),
+                                                        "greetingLabel"))
+                                        .getText()
+                                        .equals("Halo, Student Baru")
+                                && findLabel((Container) field(frame, "sidebar"), "Student Baru")
+                                        != null,
+                        "Profile save did not update dashboard and sidebar identity");
+
+                ((JPasswordField) field(profile, "oldPasswordField")).setText("secret123");
+                ((JPasswordField) field(profile, "newPasswordField")).setText("profilePass");
+                ((JPasswordField) field(profile, "confirmPasswordField"))
+                        .setText("profilePass");
+                allowProfileDialog = true;
+                check(
+                        findButton((Container) profile, "Ubah Password") != null,
+                        "Password update button missing");
+                findButton((Container) profile, "Ubah Password").doClick();
+            });
+            idle();
+            waitForProfileDialog();
+            ui(() -> {
+                Object profile = field(frame, "profilePanel");
+                check(
+                        ((JPasswordField) field(profile, "oldPasswordField")).getPassword().length
+                                        == 0
+                                && ((JPasswordField) field(profile, "newPasswordField"))
+                                                .getPassword()
+                                                .length
+                                        == 0
+                                && ((JPasswordField) field(profile, "confirmPasswordField"))
+                                                .getPassword()
+                                                .length
+                                        == 0,
+                        "Password fields were not cleared after a successful update");
+            });
+            User updatedStudent = auth.login("student@example.com", "profilePass");
+            boolean oldPasswordRejected = false;
+            try {
+                auth.login("student@example.com", "secret123");
+            } catch (IllegalArgumentException expected) {
+                oldPasswordRejected = true;
+            }
+            check(oldPasswordRejected, "Old password still works after UI password update");
+            auth.changePassword(updatedStudent, "profilePass", "secret123", "secret123");
+            check(
+                    auth.login("other@example.com", "secret123").name().equals("Other"),
+                    "Profile/password changes affected another customer's account");
             String cancelId =
                     studentReservations.stream()
                             .filter(r -> r.status() == Reservation.Status.MENUNGGU_PEMBAYARAN)
@@ -224,6 +874,7 @@ public class BaselineSmokeTest {
                             .orElseThrow()
                             .id();
             new BookingService(db).cancel(student, cancelId);
+            new BookingService(db).approveCancellation(auth.login("admin@sportfield.com", "admin123"),cancelId);
             ui(() -> call(frame, "searchAvailableSlots"));
             idle();
             ui(() -> {
@@ -259,16 +910,74 @@ public class BaselineSmokeTest {
                 frame.setVisible(true);
             });
             login("admin@sportfield.com", "admin123");
+            String[] expectedDetailId = {null};
+            long[] revenueBeforeConfirmation = {0};
+            long[] pendingBeforeConfirmation = {0};
+            long[] confirmedCashTotal = {0};
             ui(() -> {
+                AdminDashboard dashboard = (AdminDashboard) field(frame, "adminDashboard");
                 check(
-                        ((JPanel) field(frame, "adminDashboard")).isShowing(),
+                        dashboard.isShowing(),
                         "Admin dashboard not displayed");
-                saveScreenshot("07-admin-dashboard.png");
+                List<SportField> dashboardFields =
+                        (List<SportField>) field(frame, "fieldData");
+                List<Reservation> dashboardRows =
+                        (List<Reservation>) field(frame, "reservationData");
+                assertDashboardData(dashboard, dashboardFields, dashboardRows);
+                revenueBeforeConfirmation[0] =
+                        dashboardRows.stream()
+                                .filter(r -> r.payment().status() == Payment.Status.LUNAS)
+                                .mapToLong(Reservation::total)
+                                .sum();
+                pendingBeforeConfirmation[0] =
+                        dashboardRows.stream()
+                                .filter(
+                                        r ->
+                                                r.status()
+                                                        == Reservation.Status.MENUNGGU_PEMBAYARAN
+                                                        && r.payment().method() == PaymentMethod.TUNAI
+                                                        && r.payment().status()
+                                                                == Payment.Status.BELUM_DIBAYAR
+                                                        && !r.isPaymentExpired())
+                                .count();
+                confirmedCashTotal[0] =
+                        dashboardRows.stream()
+                                .filter(r -> r.id().equals(pendingCashId))
+                                .mapToLong(Reservation::total)
+                                .findFirst()
+                                .orElseThrow();
+                saveScreenshotAtSize("07-admin-dashboard.png", 1366, 768);
+                dashboard.setDashboardData(List.of(), List.of());
+                saveScreenshotAtSize("07-admin-dashboard-empty.png", 1366, 768);
+                dashboard.setDashboardData(dashboardFields, dashboardRows);
+                assertDashboardData(dashboard, dashboardFields, dashboardRows);
+
+                JTable dashboardTable = (JTable) field(dashboard, "reservationTable");
+                check(dashboardTable.getRowCount() > 0, "Recent dashboard table is empty");
+                dashboardTable.getRowSorter().toggleSortOrder(0);
+                int detailViewRow = dashboardTable.getRowCount() - 1;
+                int detailModelRow = dashboardTable.convertRowIndexToModel(detailViewRow);
+                List<Reservation> recent =
+                        (List<Reservation>) field(dashboard, "recentData");
+                expectedDetailId[0] = recent.get(detailModelRow).id();
+                check(
+                        dashboardTable.editCellAt(detailViewRow, 5),
+                        "Could not activate detail action after sorting");
+                JButton detailButton =
+                        findButton(
+                                (Container) dashboardTable.getEditorComponent(), "Detail");
+                check(detailButton != null, "Detail button editor is missing");
+                allowDashboardDetailDialog = true;
+                detailButton.doClick();
+
                 Object adminReservations = field(frame, "adminReservationPanel");
                 var resTable = (JTable) field(adminReservations, "table");
+                List<Reservation> adminPageRows =
+                        (List<Reservation>) field(adminReservations, "pageRows");
                 int targetRow = -1;
                 for (int r = 0; r < resTable.getRowCount(); r++) {
-                    if (pendingCashId.equals(resTable.getValueAt(r, 0))) {
+                    int modelRow = resTable.convertRowIndexToModel(r);
+                    if (pendingCashId.equals(adminPageRows.get(modelRow).id())) {
                         targetRow = r;
                         break;
                     }
@@ -276,9 +985,14 @@ public class BaselineSmokeTest {
                 check(targetRow >= 0, "Pending cash reservation not shown in admin table");
                 resTable.setRowSelectionInterval(targetRow, targetRow);
                 check(
-                        ((JButton) field(adminReservations, "confirm")).isEnabled(),
+                        ((JButton) field(adminReservations, "confirmButton")).isEnabled(),
                         "Confirm cash button not enabled for TUNAI/MENUNGGU_PEMBAYARAN");
             });
+            waitForDashboardDetailDialog();
+            check(
+                           "Detail Reservasi".equals(observedDialogTitle)
+                                   && observedDialogMessage.contains(expectedDetailId[0]),
+                           "Sorted Detail action opened the wrong reservation");
             new BookingService(db)
                     .confirmCash(
                             auth.login("admin@sportfield.com", "admin123"), pendingCashId);
@@ -293,6 +1007,28 @@ public class BaselineSmokeTest {
                 }
             });
             idle();
+            ui(() -> {
+                AdminDashboard dashboard = (AdminDashboard) field(frame, "adminDashboard");
+                List<SportField> fields =
+                        (List<SportField>) field(frame, "fieldData");
+                List<Reservation> reservations =
+                        (List<Reservation>) field(frame, "reservationData");
+                assertDashboardData(dashboard, fields, reservations);
+                check(
+                        ((JLabel) field(dashboard, "lblPendapatan"))
+                                .getText()
+                                .equals(
+                                        "Rp "
+                                                + DisplayFormat.money(
+                                                        revenueBeforeConfirmation[0]
+                                                                + confirmedCashTotal[0]))
+                                && ((JLabel) field(dashboard, "lblMenungguKonfirmasi"))
+                                        .getText()
+                                        .equals(
+                                                Long.toString(
+                                                        pendingBeforeConfirmation[0] - 1)),
+                        "Confirmation did not refresh dashboard revenue and pending totals");
+            });
             ui(() -> {
                 Object report = field(frame, "reportPanel");
                 var tableModel = (javax.swing.table.DefaultTableModel) field(report, "tableModel");
@@ -326,9 +1062,9 @@ public class BaselineSmokeTest {
                                 && ((long) field(fldEntries.get(0), "value")) == 2L,
                         "Chart values mismatch");
                 showPage("A_RESERVATIONS");
-                saveScreenshot("08-admin-reservations.png");
+                saveScreenshotAtSize("08-admin-reservations.png", 1366, 768);
                 showPage("A_REPORT");
-                saveScreenshot("09-admin-report.png");
+                saveScreenshotAtSize("09-admin-report.png", 1366, 768);
                 showPage("A_FIELDS");
                 saveScreenshot("10-admin-fields.png");
                 Object manage = field(frame, "manageFieldPanel");
@@ -345,6 +1081,43 @@ public class BaselineSmokeTest {
             idle();
             check(new FieldService(db).list().size() == 5, "Admin field save not stored");
             ui(() -> {
+                JButton dashboardNavigation =
+                        findButton((Container) field(frame, "sidebar"), "Dashboard");
+                check(dashboardNavigation != null, "Admin Dashboard navigation is missing");
+                dashboardNavigation.doClick();
+            });
+            idle();
+            ui(() -> {
+                AdminDashboard dashboard = (AdminDashboard) field(frame, "adminDashboard");
+                assertDashboardData(
+                        dashboard,
+                        (List<SportField>) field(frame, "fieldData"),
+                        (List<Reservation>) field(frame, "reservationData"));
+                check(
+                        ((JLabel) field(dashboard, "lblTotalLapangan")).getText().equals("5"),
+                        "Dashboard field total did not refresh after adding a field");
+            });
+            String[] adminPages = {
+                "adminDashboard",
+                "manageFieldPanel",
+                "manageSchedulePanel",
+                "adminReservationPanel",
+                "reportPanel"
+            };
+            for (int index = 0; index < adminPages.length; index++) {
+                int selected = index;
+                ui(() -> {
+                    List<JButton> navigation =
+                            (List<JButton>) field(field(frame, "sidebar"), "items");
+                    navigation.get(selected).doClick();
+                });
+                idle();
+                ui(() ->
+                        check(
+                                ((JPanel) field(frame, adminPages[selected])).isShowing(),
+                                "Admin sidebar navigation failed at index " + selected));
+            }
+            ui(() -> {
                 check(
                         ((java.util.List<?>) field(field(frame, "fieldListPanel"), "currentFields"))
                                         .size()
@@ -352,16 +1125,27 @@ public class BaselineSmokeTest {
                         "Customer list not synchronized");
                 Object schedule = field(frame, "manageSchedulePanel");
                 ((JComboBox<?>) field(schedule, "fieldCombo")).setSelectedIndex(0);
-                ((JComboBox<String>) field(schedule, "bukaCombo")).setSelectedItem("06:00");
+                ((com.sportfield.ui.admin.ManageSchedulePanel)schedule).setSchedule("06:00","22:00");
                 ((Runnable) field(schedule, "onSave")).run();
             });
             idle();
             check(
-                    new FieldService(db).list().get(0).opening().equals(LocalTime.of(6, 0)),
+                    new FieldService(db).schedule(new FieldService(db).list().get(0).id()).get(0).opening().equals(LocalTime.of(6, 0)),
                     "Schedule save failed");
             ui(() -> {
                 showPage("A_SCHEDULE");
                 saveScreenshot("11-admin-schedule.png");
+                JButton logout = findButton((Container) field(frame, "sidebar"), "Keluar");
+                check(logout != null, "Admin logout button missing");
+                allowLogoutConfirmation = true;
+                logout.doClick();
+            });
+            waitForLogoutConfirmation();
+            ui(() -> {
+                check(
+                        field(frame, "currentUser") == null
+                                && ((JPanel) field(frame, "loginPanel")).isShowing(),
+                        "Admin logout did not return to login");
                 frame.dispose();
             });
             System.out.println(

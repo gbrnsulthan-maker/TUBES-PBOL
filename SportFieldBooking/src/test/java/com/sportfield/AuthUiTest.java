@@ -102,7 +102,7 @@ public final class AuthUiTest {
     public static void main(String[] args) {
         try {
             Path directory = Files.createTempDirectory("sportfield-auth-ui-");
-            Database db = new Database(directory);
+            Database db = TestDatabases.create(directory);
             db.initialize();
             AuthService auth = new AuthService(db);
             auth.createInitialAdmin();

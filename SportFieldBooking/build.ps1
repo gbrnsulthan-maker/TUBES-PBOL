@@ -20,7 +20,9 @@ $library = Join-Path $PSScriptRoot 'libs/flatlaf-3.4.jar'
 if (!(Test-Path $library)) { throw "Dependency tidak ditemukan: $library" }
 $sqlite = Join-Path $PSScriptRoot 'libs/sqlite-jdbc-3.53.1.0.jar'
 if (!(Test-Path $sqlite)) { throw "Dependency tidak ditemukan: $sqlite" }
-$classpath = "$library;$sqlite"
+$mysql = Join-Path $PSScriptRoot 'libs/mysql-connector-j-9.5.0.jar'
+if (!(Test-Path $mysql)) { throw "Driver MySQL tidak ditemukan: $mysql" }
+$classpath = "$library;$mysql;$sqlite"
 
 $build = Join-Path $PSScriptRoot 'build'
 $classes = Join-Path $build 'classes'

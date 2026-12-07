@@ -1,31 +1,11 @@
 package com.sportfield.model;
-
-/** The two payment methods have different confirmation behavior. */
+/** Semua metode menunggu verifikasi admin, tanpa payment gateway. */
 public enum PaymentMethod {
-    TUNAI {
-        @Override
-        public boolean paidOnBooking() {
-            return false;
-        }
-
-        @Override
-        public String description() {
-            return "Tunai — dikonfirmasi admin setelah diterima";
-        }
-    },
-    TRANSFER {
-        @Override
-        public boolean paidOnBooking() {
-            return true;
-        }
-
-        @Override
-        public String description() {
-            return "Transfer SIMULASI — tidak mengirim uang ke bank";
-        }
-    };
-
-    public abstract boolean paidOnBooking();
-
-    public abstract String description();
+ TUNAI, TRANSFER, QRIS;
+ public boolean paidOnBooking() { return false; }
+ public String description() { return switch(this) {
+  case TUNAI -> "Tunai — menunggu penerimaan oleh admin";
+  case TRANSFER -> "Transfer — menunggu verifikasi admin";
+  case QRIS -> "QRIS — menunggu verifikasi admin (simulasi)";
+ }; }
 }

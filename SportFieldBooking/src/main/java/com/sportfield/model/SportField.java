@@ -13,12 +13,15 @@ public record SportField(
         LocalTime closing,
         boolean active,
         String description,
-        String photoPath) {
-    public enum SportType {
-        BADMINTON,
-        FUTSAL,
-        BASKETBALL,
-        TENNIS
+        String photoPath, String location, String facilities, String surface) {
+    public record SportType(String name) {
+        public static final SportType BADMINTON = new SportType("BADMINTON"), FUTSAL = new SportType("FUTSAL"), BASKETBALL = new SportType("BASKETBALL"), TENNIS = new SportType("TENNIS");
+        public SportType { if (name == null || name.isBlank()) throw new IllegalArgumentException("Kategori wajib diisi."); name = name.trim().toUpperCase(java.util.Locale.ROOT); }
+        public static SportType valueOf(String name) { return new SportType(name); }
+    }
+    public SportField(String id, String name, SportType type, long rate, LocalTime opening, LocalTime closing,
+            boolean active, String description, String photoPath) {
+        this(id,name,type,rate,opening,closing,active,description,photoPath,"","","INDOOR");
     }
 
     public SportField {
@@ -40,11 +43,13 @@ public record SportField(
                     "Jam buka harus sebelum jam tutup, dalam jam penuh.");
         description = description == null ? "" : description;
         photoPath = photoPath == null ? "" : photoPath;
+        location = location == null ? "" : location.trim(); facilities = facilities == null ? "" : facilities.trim();
+        surface = surface == null ? "INDOOR" : surface;
     }
 
     public SportField withSchedule(LocalTime start, LocalTime end) {
         return new SportField(
-                id, name, type, hourlyRate, start, end, active, description, photoPath);
+                id, name, type, hourlyRate, start, end, active, description, photoPath, location, facilities, surface);
     }
 
     @Override

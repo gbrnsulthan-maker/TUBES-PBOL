@@ -20,7 +20,8 @@ public record Reservation(
         DIKONFIRMASI,
         SELESAI,
         DIBATALKAN,
-        KEDALUWARSA
+        KEDALUWARSA,
+        PENGAJUAN_PEMBATALAN
     }
 
     public int duration() {
@@ -52,10 +53,8 @@ public record Reservation(
     }
 
     public boolean canCancel() {
-        return status == Status.MENUNGGU_PEMBAYARAN
-                && payment.status() == Payment.Status.BELUM_DIBAYAR
-                && !isPaymentExpired()
-                && date.atTime(start).isAfter(LocalDateTime.now());
+        return (status == Status.MENUNGGU_PEMBAYARAN || status == Status.DIKONFIRMASI)
+                && !isPaymentExpired() && date.atTime(start).isAfter(LocalDateTime.now());
     }
 
     public Status displayStatus() {

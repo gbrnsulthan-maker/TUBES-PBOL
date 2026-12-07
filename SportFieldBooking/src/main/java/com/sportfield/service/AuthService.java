@@ -16,7 +16,7 @@ public final class AuthService {
 
     public User login(String email, String password) {
         var credentials = db.read(c -> users.findByEmail(c, email.trim()));
-        if (credentials == null || !PasswordHasher.verify(password, credentials.passwordHash()))
+        if (credentials == null || !credentials.user().active() || !PasswordHasher.verify(password, credentials.passwordHash()))
             throw new IllegalArgumentException("Email atau password salah.");
         return credentials.user();
     }
@@ -44,7 +44,7 @@ public final class AuthService {
         String cleanPhone = currentUser.isAdmin() && phone.trim().isEmpty() ? "" : validatePhone(phone);
         return db.transaction(c -> {
             var existing = users.findById(c, currentUser.id());
-            if (existing == null) throw new IllegalArgumentException("Akun tidak ditemukan.");
+            if (existing == null || !existing.user().active()) throw new IllegalArgumentException("Akun tidak aktif atau tidak ditemukan.");
             users.updateProfile(c, currentUser.id(), cleanName, cleanPhone);
             return users.findById(c, currentUser.id()).user();
         });
@@ -57,7 +57,7 @@ public final class AuthService {
         String newHash = PasswordHasher.hash(newPassword);
         db.transaction(c -> {
             var existing = users.findById(c, currentUser.id());
-            if (existing == null
+            if (existing == null || !existing.user().active()
                     || !PasswordHasher.verify(oldPassword, existing.passwordHash()))
                 throw new IllegalArgumentException("Password lama tidak sesuai.");
             users.updatePassword(c, currentUser.id(), newHash);
@@ -67,7 +67,7 @@ public final class AuthService {
 
     public List<User> searchCustomers(User admin, String query) {
         requireAdmin(admin);
-        return db.read(c -> users.findCustomers(c, query));
+        return db.read(c -> users.findCustomers(c, query).stream().filter(User::active).toList());
     }
 
     private static String validateName(String name) {
@@ -112,4 +112,10 @@ public final class AuthService {
         if (user == null || !user.isAdmin())
             throw new IllegalArgumentException("Aksi ini khusus admin.");
     }
+
+ public List<User> listUsers(User admin) { requireAdmin(admin); return db.read(users::findAll); }
+ public void setUserActive(User admin,String id,boolean active) {
+  requireAdmin(admin);db.transaction(c->{users.setActive(c,id,active);return null;});
+ }
+
 }

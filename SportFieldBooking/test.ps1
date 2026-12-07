@@ -8,7 +8,7 @@ $testOutput = Join-Path $PSScriptRoot ('build/tests-' + [guid]::NewGuid().ToStri
 New-Item -ItemType Directory $testOutput | Out-Null
 & "$jdk/bin/javac.exe" --release 21 -encoding UTF-8 -cp 'build/classes;libs/*' -d $testOutput '@build/test-sources.txt'
 if ($LASTEXITCODE -ne 0) { throw 'Test compilation gagal.' }
-foreach ($test in @('IntegrationTest','BaselineSmokeTest','AuthUiTest')) {
+foreach ($test in @('IntegrationTest','RestoredFeaturesTest','ReservationPanelTest','ReportPanelTest','BaselineSmokeTest','AuthUiTest')) {
     & "$jdk/bin/java.exe" --enable-native-access=ALL-UNNAMED -cp "$testOutput;build/classes;libs/*" "com.sportfield.$test"
     if ($LASTEXITCODE -ne 0) { throw "$test gagal." }
 }

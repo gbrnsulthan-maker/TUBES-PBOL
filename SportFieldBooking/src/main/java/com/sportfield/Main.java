@@ -27,6 +27,8 @@ public class Main {
         Database database = new Database(AppPaths.dataDirectory());
         try {
             database.initialize();
+            if (com.sportfield.database.SqliteMigration.migrateIfEmpty(database))
+                System.out.println("MIGRATION OK: SQLite disalin ke MySQL; sumber tetap disimpan.");
             new AuthService(database).createInitialAdmin();
             new FieldService(database).seedFields();
             com.sportfield.ui.components.PhotoCarouselPanel.preload();

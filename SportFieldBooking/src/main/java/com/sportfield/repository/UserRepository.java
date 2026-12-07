@@ -15,7 +15,7 @@ public final class UserRepository {
                         r.getString("name"),
                         r.getString("email"),
                         r.getString("phone"),
-                        User.Role.valueOf(r.getString("role"))),
+                        User.Role.valueOf(r.getString("role")), r.getBoolean("active")),
                 r.getString("password_hash"));
     }
 
@@ -55,7 +55,7 @@ public final class UserRepository {
     }
 
     public void insert(Connection c, User user, String hash) throws SQLException {
-        try (PreparedStatement p = c.prepareStatement("INSERT INTO users VALUES (?,?,?,?,?,?)")) {
+        try (PreparedStatement p = c.prepareStatement("INSERT INTO users(id,name,email,phone,password_hash,role) VALUES (?,?,?,?,?,?)")) {
             p.setString(1, user.id());
             p.setString(2, user.name());
             p.setString(3, user.email());
@@ -85,4 +85,13 @@ public final class UserRepository {
             p.executeUpdate();
         }
     }
+
+ public List<User> findAll(Connection c) throws SQLException {
+  List<User> rows=new ArrayList<>();try(var p=c.prepareStatement("SELECT * FROM users ORDER BY name");var r=p.executeQuery()){
+   while(r.next())rows.add(mapCredentials(r).user());}return List.copyOf(rows);
+ }
+ public void setActive(Connection c,String id,boolean active) throws SQLException {
+  try(var p=c.prepareStatement("UPDATE users SET active=? WHERE id=? AND role='CUSTOMER'")){p.setBoolean(1,active);p.setString(2,id);if(p.executeUpdate()!=1)throw new IllegalArgumentException("Hanya akun customer yang dapat diubah.");}
+ }
+
 }
