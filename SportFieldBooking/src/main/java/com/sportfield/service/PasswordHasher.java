@@ -21,7 +21,23 @@ public final class PasswordHasher {
                 + Base64.getEncoder().encodeToString(derive(password, salt, ITERATIONS));
     }
 
+    public static boolean isCurrentFormat(String stored) {
+        if (stored == null || stored.isBlank()) return false;
+        String[] parts = stored.split(":");
+        if (parts.length != 3) return false;
+        try {
+            int iter = Integer.parseInt(parts[0]);
+            if (iter <= 0) return false;
+            Base64.getDecoder().decode(parts[1]);
+            Base64.getDecoder().decode(parts[2]);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     public static boolean verify(String password, String stored) {
+        if (password == null || !isCurrentFormat(stored)) return false;
         String[] parts = stored.split(":");
         return MessageDigest.isEqual(
                 Base64.getDecoder().decode(parts[2]),

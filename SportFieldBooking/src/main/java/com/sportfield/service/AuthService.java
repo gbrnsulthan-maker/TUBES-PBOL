@@ -7,6 +7,10 @@ import com.sportfield.repository.UserRepository;
 import java.util.*;
 
 public final class AuthService {
+    private static final String DEFAULT_ADMIN_EMAIL = "admin@sportfield.com";
+    private static final String LEGACY_BCRYPT_ADMIN_HASH =
+            "$2a$12$2HuwqC7K.PhB0FyoJ4f5nO/rckIUyRjOzaj8QEfa9571XCjNxef/C";
+
     private final Database db;
     private final UserRepository users = new UserRepository();
 
@@ -15,36 +19,42 @@ public final class AuthService {
     }
 
     public User login(String email, String password) {
-        var credentials = db.read(c -> users.findByEmail(c, email.trim()));
-        if (credentials == null || !credentials.user().active() || !PasswordHasher.verify(password, credentials.passwordHash()))
+        if (email == null || password == null) {
             throw new IllegalArgumentException("Email atau password salah.");
+        }
+        var credentials = db.read(c -> users.findByEmail(c, email.trim()));
+        if (credentials == null
+                || !credentials.user().active()
+                || !PasswordHasher.verify(password, credentials.passwordHash())) {
+            throw new IllegalArgumentException("Email atau password salah.");
+        }
         return credentials.user();
     }
 
     public User register(String name, String email, String phone, String password, String confirm) {
         name = validateName(name);
-        email = email.trim().toLowerCase(Locale.ROOT);
+        email = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         phone = validatePhone(phone);
         if (!email.matches("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$"))
             throw new IllegalArgumentException("Format email tidak valid.");
         validateNewPassword(password, confirm);
-        User user = new User(UUID.randomUUID().toString(), name, email, phone, User.Role.CUSTOMER);
+        User draft = new User(null, name, email, phone, User.Role.CUSTOMER, true);
         String hash = PasswordHasher.hash(password);
         return db.transaction(c -> {
-            if (users.findByEmail(c, user.email()) != null)
+            if (users.findByEmail(c, draft.email()) != null)
                 throw new IllegalArgumentException("Email sudah terdaftar.");
-            users.insert(c, user, hash);
-            return user;
+            return users.insert(c, draft, hash);
         });
     }
 
     public User updateProfile(User currentUser, String name, String phone) {
         if (currentUser == null) throw new IllegalArgumentException("Silakan login terlebih dahulu.");
         String cleanName = validateName(name);
-        String cleanPhone = currentUser.isAdmin() && phone.trim().isEmpty() ? "" : validatePhone(phone);
+        String cleanPhone = currentUser.isAdmin() && (phone == null || phone.trim().isEmpty()) ? "" : validatePhone(phone);
         return db.transaction(c -> {
             var existing = users.findById(c, currentUser.id());
-            if (existing == null || !existing.user().active()) throw new IllegalArgumentException("Akun tidak aktif atau tidak ditemukan.");
+            if (existing == null || !existing.user().active())
+                throw new IllegalArgumentException("Akun tidak aktif atau tidak ditemukan.");
             users.updateProfile(c, currentUser.id(), cleanName, cleanPhone);
             return users.findById(c, currentUser.id()).user();
         });
@@ -57,7 +67,8 @@ public final class AuthService {
         String newHash = PasswordHasher.hash(newPassword);
         db.transaction(c -> {
             var existing = users.findById(c, currentUser.id());
-            if (existing == null || !existing.user().active()
+            if (existing == null
+                    || !existing.user().active()
                     || !PasswordHasher.verify(oldPassword, existing.passwordHash()))
                 throw new IllegalArgumentException("Password lama tidak sesuai.");
             users.updatePassword(c, currentUser.id(), newHash);
@@ -90,20 +101,47 @@ public final class AuthService {
                     "Password minimal 6 karakter dan konfirmasi harus sama.");
     }
 
+    /**
+     * Memastikan akun admin bawaan (admin@sportfield.com / admin123) tersedia dan hash-nya
+     * kompatibel dengan PasswordHasher aplikasi. Jika database sportfield_booking memiliki hash
+     * bcrypt bawaan dari seed SQL, hanya akun admin default itu yang dimigrasi secara aman ke
+     * format PBKDF2 tanpa menyentuh akun customer.
+     */
     public void createInitialAdmin() {
-        if (db.read(c -> users.findByEmail(c, "admin@sportfield.com")) != null) return;
+        var existing = db.read(c -> users.findByEmail(c, DEFAULT_ADMIN_EMAIL));
+        if (existing != null) {
+            String stored = existing.passwordHash();
+            boolean isLegacyBcryptDefault =
+                    existing.user().isAdmin()
+                            && !PasswordHasher.isCurrentFormat(stored)
+                            && (LEGACY_BCRYPT_ADMIN_HASH.equals(stored)
+                                    || (stored != null && stored.startsWith("$2")));
+            if (isLegacyBcryptDefault) {
+                String upgraded = PasswordHasher.hash("admin123");
+                db.transaction(c -> {
+                    var current = users.findByEmail(c, DEFAULT_ADMIN_EMAIL);
+                    if (current != null && !PasswordHasher.isCurrentFormat(current.passwordHash())) {
+                        users.updatePassword(c, current.user().id(), upgraded);
+                    }
+                    return null;
+                });
+            }
+            return;
+        }
         String hash = PasswordHasher.hash("admin123");
         db.transaction(c -> {
-            if (users.findByEmail(c, "admin@sportfield.com") == null)
+            if (users.findByEmail(c, DEFAULT_ADMIN_EMAIL) == null) {
                 users.insert(
                         c,
                         new User(
-                                "admin",
-                                "Admin Utama",
-                                "admin@sportfield.com",
-                                "",
-                                User.Role.ADMIN),
+                                null,
+                                "SportField Administrator",
+                                DEFAULT_ADMIN_EMAIL,
+                                "081234567890",
+                                User.Role.ADMIN,
+                                true),
                         hash);
+            }
             return null;
         });
     }
@@ -113,9 +151,16 @@ public final class AuthService {
             throw new IllegalArgumentException("Aksi ini khusus admin.");
     }
 
- public List<User> listUsers(User admin) { requireAdmin(admin); return db.read(users::findAll); }
- public void setUserActive(User admin,String id,boolean active) {
-  requireAdmin(admin);db.transaction(c->{users.setActive(c,id,active);return null;});
- }
+    public List<User> listUsers(User admin) {
+        requireAdmin(admin);
+        return db.read(users::findAll);
+    }
 
+    public void setUserActive(User admin, String id, boolean active) {
+        requireAdmin(admin);
+        db.transaction(c -> {
+            users.setActive(c, id, active);
+            return null;
+        });
+    }
 }

@@ -213,3 +213,37 @@ AND NOT EXISTS (SELECT 1 FROM fields f WHERE f.name='Medan Archery Club' AND f.s
 INSERT IGNORE INTO fields(name, sport_id, description, location, surface_type, price_per_hour, status)
 SELECT 'Bullseye Archery Range', id, 'Arena panahan untuk pemula dan mahir.', 'Medan', 'OUTDOOR', 75000, 'ACTIVE' FROM sports WHERE name='Archery'
 AND NOT EXISTS (SELECT 1 FROM fields f WHERE f.name='Bullseye Archery Range' AND f.sport_id=sports.id);
+
+-- Default unique classpath photo for each of the 32 seeded fields (idempotent: preserves custom admin photos)
+UPDATE fields SET photo_path = 'classpath:/images/futsal.jpg' WHERE name = 'Medan Futsal Arena' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/grand-futsal-center.jpg' WHERE name = 'Grand Futsal Center' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/northside-mini-soccer.jpg' WHERE name = 'Northside Mini Soccer' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/mini-soccer-galaxy.jpg' WHERE name = 'Mini Soccer Galaxy' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-football-center.jpg' WHERE name = 'Medan Football Center' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/greenfield-football-arena.jpg' WHERE name = 'Greenfield Football Arena' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/badminton.jpg' WHERE name = 'Green Shuttle Court' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/smash-badminton-center.jpg' WHERE name = 'Smash Badminton Center' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/court-district.jpg' WHERE name = 'Court District' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/basketball.jpg' WHERE name = 'Medan Hoops Arena' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/victory-volleyball-court.jpg' WHERE name = 'Victory Volleyball Court' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-volleyball-center.jpg' WHERE name = 'Medan Volleyball Center' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/tennis.jpg' WHERE name = 'Ace Tennis Center' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-tennis-club.jpg' WHERE name = 'Medan Tennis Club' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-table-tennis-arena.jpg' WHERE name = 'Medan Table Tennis Arena' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/spin-table-tennis-club.jpg' WHERE name = 'Spin Table Tennis Club' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-padel-club.jpg' WHERE name = 'Medan Padel Club' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/padel-green-court.jpg' WHERE name = 'Padel Green Court' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/northside-squash-court.jpg' WHERE name = 'Northside Squash Court' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/elite-squash-arena.jpg' WHERE name = 'Elite Squash Arena' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/blue-wave-swimming-pool.jpg' WHERE name = 'Blue Wave Swimming Pool' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/aqua-medan-swimming-club.jpg' WHERE name = 'Aqua Medan Swimming Club' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-boxing-arena.jpg' WHERE name = 'Medan Boxing Arena' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/champion-boxing-gym.jpg' WHERE name = 'Champion Boxing Gym' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-martial-arts-dojo.jpg' WHERE name = 'Medan Martial Arts Dojo' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/warrior-martial-arts-center.jpg' WHERE name = 'Warrior Martial Arts Center' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/prime-fitness-center.jpg' WHERE name = 'Prime Fitness Center' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-strength-studio.jpg' WHERE name = 'Medan Strength Studio' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/strike-bowling-center.jpg' WHERE name = 'Strike Bowling Center' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/galaxy-bowling-medan.jpg' WHERE name = 'Galaxy Bowling Medan' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/medan-archery-club.jpg' WHERE name = 'Medan Archery Club' AND (photo_path IS NULL OR photo_path = '');
+UPDATE fields SET photo_path = 'classpath:/images/fields/bullseye-archery-range.jpg' WHERE name = 'Bullseye Archery Range' AND (photo_path IS NULL OR photo_path = '');

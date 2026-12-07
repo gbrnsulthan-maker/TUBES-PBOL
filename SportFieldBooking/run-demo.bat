@@ -6,7 +6,7 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-java --enable-native-access=ALL-UNNAMED -Dsportfield.dataDir="%~dp0data-demo" -Dsportfield.demo=true -cp "build\classes;libs\flatlaf-3.4.jar;libs\sqlite-jdbc-3.53.1.0.jar" com.sportfield.Main
+java --enable-native-access=ALL-UNNAMED -Dsportfield.dataDir="%~dp0data-demo" -Dsportfield.demo=true -cp "build\classes;libs\flatlaf-3.4.jar;libs\mysql-connector-j-9.5.0.jar" com.sportfield.Main
 if errorlevel 1 (
     pause
     exit /b 1

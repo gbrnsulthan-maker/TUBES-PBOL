@@ -1,6 +1,5 @@
 package com.sportfield.ui.admin;
 
-import com.sportfield.model.PaymentMethod;
 import com.sportfield.model.Reservation;
 import com.sportfield.ui.DisplayFormat;
 import com.sportfield.ui.Theme;
@@ -99,7 +98,7 @@ public class ReservationPanel extends JPanel {
 
     private List<Reservation> reservations = List.of();
     private final List<Reservation> pageRows = new ArrayList<>();
-    private Consumer<String> onConfirmCash;
+    private Consumer<String> onConfirmPayment;
     private Runnable onCreateReservation;
     private Consumer<Reservation> onViewDetails;
     private Reservation.Status activeStatus;
@@ -149,7 +148,7 @@ public class ReservationPanel extends JPanel {
     private final JButton detailButton =
             new RoundedButton("Lihat Detail", RoundedButton.Style.OUTLINE);
     private final RoundedButton confirmButton =
-            new RoundedButton("Konfirmasi Tunai", RoundedButton.Style.PRIMARY);
+            new RoundedButton("Konfirmasi Pembayaran", RoundedButton.Style.PRIMARY);
     private final RoundedButton createButton =
             new RoundedButton("+ Buat Reservasi", RoundedButton.Style.PRIMARY);
 
@@ -415,13 +414,13 @@ public class ReservationPanel extends JPanel {
         detailButton.setEnabled(false);
         detailButton.addActionListener(event -> openDetails(selectedReservation()));
 
-        confirmButton.setPreferredSize(new Dimension(190, 42));
+        confirmButton.setPreferredSize(new Dimension(212, 42));
         confirmButton.setEnabled(false);
         confirmButton.addActionListener(
                 event -> {
                     Reservation selected = selectedReservation();
-                    if (canConfirmCash(selected) && onConfirmCash != null) {
-                        onConfirmCash.accept(selected.id());
+                    if (canConfirmPayment(selected) && onConfirmPayment != null) {
+                        onConfirmPayment.accept(selected.id());
                     }
                 });
 
@@ -547,9 +546,13 @@ public class ReservationPanel extends JPanel {
         applyFilters(true);
     }
 
-    public void setOnConfirmCash(Consumer<String> callback) {
-        onConfirmCash = callback;
+    public void setOnConfirmPayment(Consumer<String> callback) {
+        onConfirmPayment = callback;
         updateActionButtons();
+    }
+
+    public void setOnConfirmCash(Consumer<String> callback) {
+        setOnConfirmPayment(callback);
     }
 
     public void setOnCreateReservation(Runnable callback) {
@@ -729,10 +732,9 @@ public class ReservationPanel extends JPanel {
         return table.convertRowIndexToModel(viewRow);
     }
 
-    private boolean canConfirmCash(Reservation row) {
+    private boolean canConfirmPayment(Reservation row) {
         return row != null
-                && onConfirmCash != null
-                && row.payment().method() == PaymentMethod.TUNAI
+                && onConfirmPayment != null
                 && row.payment().status()
                         == com.sportfield.model.Payment.Status.BELUM_DIBAYAR
                 && row.status() == Reservation.Status.MENUNGGU_PEMBAYARAN
@@ -743,7 +745,7 @@ public class ReservationPanel extends JPanel {
     private void updateActionButtons() {
         Reservation selected = selectedReservation();
         detailButton.setEnabled(selected != null);
-        confirmButton.setEnabled(canConfirmCash(selected));
+        confirmButton.setEnabled(canConfirmPayment(selected));
     }
 
     private void openDetails(Reservation row) {

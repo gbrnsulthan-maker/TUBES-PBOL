@@ -5,6 +5,7 @@ import com.sportfield.model.*;
 import com.sportfield.repository.*;
 
 import java.nio.file.*;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
 
@@ -12,6 +13,8 @@ public final class FieldService {
     private final Database db;
     private final FieldRepository fields = new FieldRepository();
     private final ReservationRepository reservations = new ReservationRepository();
+    private final ScheduleRepository schedules = new ScheduleRepository();
+    private final CategoryRepository categories = new CategoryRepository();
 
     public FieldService(Database db) {
         this.db = db;
@@ -24,11 +27,9 @@ public final class FieldService {
     public SportField save(User admin, SportField input) {
         AuthService.requireAdmin(admin);
         String photo = importPhoto(input.photoPath());
-        SportField f =
+        SportField draft =
                 new SportField(
-                        input.id() == null || input.id().isBlank()
-                                ? UUID.randomUUID().toString()
-                                : input.id(),
+                        input.id() == null || input.id().isBlank() ? null : input.id().trim(),
                         input.name(),
                         input.type(),
                         input.hourlyRate(),
@@ -36,20 +37,27 @@ public final class FieldService {
                         input.closing(),
                         input.active(),
                         input.description(),
-                        photo, input.location(), input.facilities(), input.surface());
+                        photo,
+                        input.location(),
+                        input.facilities(),
+                        input.surface());
         return db.transaction(c -> {
-            if (!new CategoryRepository().active(c, f.type().name()) && f.active())
+            if (!categories.active(c, draft.type().name()) && draft.active()) {
                 throw new IllegalArgumentException("Kategori tidak aktif.");
-            for (SportField other : fields.findAll(c)) {
-                if (!other.id().equals(f.id()) && other.name().equalsIgnoreCase(f.name()))
-                    throw new IllegalArgumentException("Nama lapangan sudah digunakan.");
             }
-            if (reservations.hasFutureOutside(c, f))
+            for (SportField other : fields.findAll(c)) {
+                if ((draft.id() == null || !other.id().equals(draft.id()))
+                        && other.name().equalsIgnoreCase(draft.name())) {
+                    throw new IllegalArgumentException("Nama lapangan sudah digunakan.");
+                }
+            }
+            if (draft.id() != null && reservations.hasFutureOutside(c, draft)) {
                 throw new IllegalArgumentException(
-                        "Jadwal baru memotong reservasi aktif. Selesaikan reservasi tersebut"
-                            + " dahulu.");
-            fields.save(c, f);
-            return f;
+                        "Jadwal baru memotong reservasi aktif. Selesaikan reservasi tersebut dahulu.");
+            }
+            SportField saved = fields.save(c, draft);
+            schedules.syncDefaultHours(c, saved.id(), draft.opening(), draft.closing());
+            return fields.find(c, saved.id());
         });
     }
 
@@ -69,13 +77,16 @@ public final class FieldService {
                             f.closing(),
                             false,
                             f.description(),
-                            f.photoPath(), f.location(), f.facilities(), f.surface()));
+                            f.photoPath(),
+                            f.location(),
+                            f.facilities(),
+                            f.surface()));
             return null;
         });
     }
 
     private String importPhoto(String source) {
-        if (source.isBlank()) return "";
+        if (source == null || source.isBlank()) return "";
         if (source.startsWith("classpath:")) {
             String res = source.substring("classpath:".length());
             if (FieldService.class.getResource(res) == null)
@@ -103,179 +114,60 @@ public final class FieldService {
         }
     }
 
+    /**
+     * Mengisi 4 lapangan contoh HANYA jika tabel fields benar-benar kosong (misalnya untuk
+     * database test baru). Tidak pernah menghapus, mengubah, atau menimpa data existing pada
+     * database sportfield_booking (32 lapangan & 16 kategori tetap utuh).
+     */
     public void seedFields() {
         db.transaction(c -> {
-            List<SportField> existing = fields.findAll(c);
-            List<SportField> defaults = defaultFields();
-            Map<String, SportField> defaultsById = new HashMap<>();
-            for (SportField seed : defaults) defaultsById.put(seed.id(), seed);
-            Set<String> existingIds = new HashSet<>();
-            Set<String> existingNames = new HashSet<>();
-            for (SportField field : existing) {
-                existingIds.add(field.id());
-                existingNames.add(field.name().toLowerCase(Locale.ROOT));
-                SportField seed = defaultsById.get(field.id());
-                String photo =
-                        field.photoPath().isBlank()
-                                ? seed == null ? defaultPhoto(field.type()) : seed.photoPath()
-                                : field.photoPath();
-                String description =
-                        field.description().isBlank() && seed != null
-                                ? seed.description()
-                                : field.description();
-                String location =
-                        field.location().isBlank() && seed != null
-                                ? seed.location()
-                                : field.location();
-                String facilities =
-                        field.facilities().isBlank() && seed != null
-                                ? seed.facilities()
-                                : field.facilities();
-                String surface =
-                        field.surface().isBlank() && seed != null
-                                ? seed.surface()
-                                : field.surface();
-                if (!photo.equals(field.photoPath())
-                        || !description.equals(field.description())
-                        || !location.equals(field.location())
-                        || !facilities.equals(field.facilities())
-                        || !surface.equals(field.surface())) {
-                    fields.save(
-                            c,
-                            new SportField(
-                                    field.id(),
-                                    field.name(),
-                                    field.type(),
-                                    field.hourlyRate(),
-                                    field.opening(),
-                                    field.closing(),
-                                    field.active(),
-                                    description,
-                                    photo,
-                                    location,
-                                    facilities,
-                                    surface));
-                }
+            if (!fields.findAll(c).isEmpty()) {
+                return null;
             }
-            for (SportField seed : defaults) {
-                if (existingIds.contains(seed.id())
-                        || existingNames.contains(seed.name().toLowerCase(Locale.ROOT))) {
-                    continue;
-                }
-                fields.save(c, seed);
-                existingIds.add(seed.id());
-                existingNames.add(seed.name().toLowerCase(Locale.ROOT));
-            }
+            fields.save(
+                    c,
+                    seed(
+                            "Lapangan Badminton A",
+                            SportField.SportType.BADMINTON,
+                            75000,
+                            "Indoor, lantai vinyl",
+                            "classpath:/images/badminton.jpg"));
+            fields.save(
+                    c,
+                    seed(
+                            "Lapangan Futsal B",
+                            SportField.SportType.FUTSAL,
+                            120000,
+                            "Ukuran 25x15m",
+                            "classpath:/images/futsal.jpg"));
+            fields.save(
+                    c,
+                    seed(
+                            "Lapangan Basketball C",
+                            SportField.SportType.BASKETBALL,
+                            100000,
+                            "Full court",
+                            "classpath:/images/basketball.jpg"));
+            fields.save(
+                    c,
+                    seed(
+                            "Lapangan Tennis D",
+                            SportField.SportType.TENNIS,
+                            90000,
+                            "Hard court",
+                            "classpath:/images/tennis.jpg"));
             return null;
         });
     }
 
-    private List<SportField> defaultFields() {
-        return List.of(
-                seed(
-                        "f-001",
-                        "Lapangan Badminton A",
-                        SportField.SportType.BADMINTON,
-                        75000,
-                        "Lapangan indoor dengan lantai vinyl dan pencahayaan merata.",
-                        "classpath:/images/badminton.jpg",
-                        "SportField Center - Area Demo A",
-                        "Penyewaan raket, ruang ganti, parkir",
-                        "INDOOR"),
-                seed(
-                        "f-002",
-                        "Lapangan Futsal B",
-                        SportField.SportType.FUTSAL,
-                        120000,
-                        "Lapangan futsal sintetis berukuran 25 x 15 meter.",
-                        "classpath:/images/futsal.jpg",
-                        "SportField Center - Area Demo B",
-                        "Bola, rompi, ruang ganti, parkir",
-                        "INDOOR"),
-                seed(
-                        "f-003",
-                        "Lapangan Basketball C",
-                        SportField.SportType.BASKETBALL,
-                        100000,
-                        "Lapangan basket indoor ukuran full court.",
-                        "classpath:/images/basketball.jpg",
-                        "SportField Center - Area Demo C",
-                        "Bola basket, tribun, ruang ganti, parkir",
-                        "INDOOR"),
-                seed(
-                        "f-004",
-                        "Lapangan Tennis D",
-                        SportField.SportType.TENNIS,
-                        90000,
-                        "Lapangan tenis hard court untuk latihan dan pertandingan.",
-                        "classpath:/images/tennis.jpg",
-                        "SportField Center - Area Demo D",
-                        "Net, bangku pemain, ruang ganti, parkir",
-                        "INDOOR"),
-                seed(
-                        "f-005",
-                        "Lapangan Badminton B",
-                        SportField.SportType.BADMINTON,
-                        80000,
-                        "Lapangan indoor dengan lantai vinyl dan pencahayaan merata.",
-                        "classpath:/images/badminton.jpg",
-                        "SportField Center - Area Demo A",
-                        "Ruang ganti, parkir, penyewaan raket",
-                        "INDOOR"),
-                seed(
-                        "f-006",
-                        "Lapangan Futsal A",
-                        SportField.SportType.FUTSAL,
-                        140000,
-                        "Lapangan sintetis untuk permainan futsal 5 lawan 5.",
-                        "classpath:/images/futsal.jpg",
-                        "SportField Center - Area Demo B",
-                        "Bola, rompi, ruang ganti, parkir",
-                        "OUTDOOR"),
-                seed(
-                        "f-007",
-                        "Lapangan Basketball D",
-                        SportField.SportType.BASKETBALL,
-                        125000,
-                        "Lapangan basket indoor untuk latihan dan pertandingan.",
-                        "classpath:/images/basketball.jpg",
-                        "SportField Center - Area Demo C",
-                        "Tribun, ruang ganti, parkir",
-                        "INDOOR"),
-                seed(
-                        "f-008",
-                        "Lapangan Tennis E",
-                        SportField.SportType.TENNIS,
-                        100000,
-                        "Lapangan hard court outdoor dengan area bermain luas.",
-                        "classpath:/images/tennis.jpg",
-                        "SportField Center - Area Demo D",
-                        "Ruang ganti, bangku pemain, parkir",
-                        "OUTDOOR"));
-    }
-
-    private static String defaultPhoto(SportField.SportType type) {
-        return switch (type.name()) {
-            case "BADMINTON" -> "classpath:/images/badminton.jpg";
-            case "FUTSAL" -> "classpath:/images/futsal.jpg";
-            case "BASKETBALL" -> "classpath:/images/basketball.jpg";
-            case "TENNIS" -> "classpath:/images/tennis.jpg";
-            default -> "";
-        };
-    }
-
     private SportField seed(
-            String id,
             String name,
             SportField.SportType type,
             long rate,
             String description,
-            String photoPath,
-            String location,
-            String facilities,
-            String surface) {
+            String photoPath) {
         return new SportField(
-                id,
+                null,
                 name,
                 type,
                 rate,
@@ -283,34 +175,65 @@ public final class FieldService {
                 LocalTime.of(22, 0),
                 true,
                 description,
-                photoPath,
-                location,
-                facilities,
-                surface);
+                photoPath);
     }
 
- public List<Category> categories() {return db.read(c->new CategoryRepository().list(c));}
- public void saveCategory(User admin,String oldName,String name,boolean active) {
-  AuthService.requireAdmin(admin);
-  String clean=name==null?"":name.trim().toUpperCase(Locale.ROOT);
-  if(clean.length()<2||clean.length()>80)throw new IllegalArgumentException("Nama kategori harus 2–80 karakter.");
-  db.transaction(c->{new CategoryRepository().save(c,oldName,clean,active);return null;});
- }
- public List<OpeningHours> schedule(String fieldId) {
-  return db.read(c->{SportField f=fields.find(c,fieldId);if(f==null)throw new IllegalArgumentException("Lapangan tidak ditemukan.");return new ScheduleRepository().list(c,f);});
- }
- public void saveSchedule(User admin,String fieldId,List<OpeningHours> hours) {
-  AuthService.requireAdmin(admin);
-  if(hours.size()!=7||hours.stream().map(OpeningHours::weekday).distinct().count()!=7)throw new IllegalArgumentException("Jadwal harus mencakup tujuh hari.");
-  db.transaction(c->{
-   if(fields.find(c,fieldId)==null)throw new IllegalArgumentException("Lapangan tidak ditemukan.");
-   for(Reservation r:reservations.findAll(c,null)) {
-    if(!r.fieldId().equals(fieldId)||r.cancelled()||!r.date().atTime(r.end()).isAfter(java.time.LocalDateTime.now()))continue;
-    OpeningHours h=hours.stream().filter(row->row.weekday()==r.date().getDayOfWeek().getValue()).findFirst().orElseThrow();
-    if(h.closed()||r.start().isBefore(h.opening())||r.end().isAfter(h.closing()))throw new IllegalArgumentException("Jadwal memotong reservasi aktif.");
-   }
-   ScheduleRepository repo=new ScheduleRepository();for(OpeningHours h:hours)repo.save(c,fieldId,h);return null;
-  });
- }
+    public List<Category> categories() {
+        return db.read(categories::list);
+    }
 
+    public void saveCategory(User admin, String oldName, String name, boolean active) {
+        AuthService.requireAdmin(admin);
+        String clean = name == null ? "" : name.trim();
+        if (clean.length() < 2 || clean.length() > 80) {
+            throw new IllegalArgumentException("Nama kategori harus 2–80 karakter.");
+        }
+        db.transaction(c -> {
+            categories.save(c, oldName, clean, active);
+            return null;
+        });
+    }
+
+    public List<OpeningHours> schedule(String fieldId) {
+        return db.read(c -> {
+            SportField f = fields.find(c, fieldId);
+            if (f == null) throw new IllegalArgumentException("Lapangan tidak ditemukan.");
+            return schedules.list(c, f);
+        });
+    }
+
+    public Map<String, List<OpeningHours>> allSchedules(List<SportField> allFields) {
+        return db.read(c -> schedules.listAll(c, allFields));
+    }
+
+    public void saveSchedule(User admin, String fieldId, List<OpeningHours> hours) {
+        AuthService.requireAdmin(admin);
+        if (hours.size() != 7 || hours.stream().map(OpeningHours::weekday).distinct().count() != 7) {
+            throw new IllegalArgumentException("Jadwal harus mencakup tujuh hari.");
+        }
+        db.transaction(c -> {
+            fields.lockForUpdate(c, fieldId);
+            if (fields.find(c, fieldId) == null) {
+                throw new IllegalArgumentException("Lapangan tidak ditemukan.");
+            }
+            for (Reservation r : reservations.findAll(c, null)) {
+                if (!r.fieldId().equals(fieldId)
+                        || r.cancelled()
+                        || !r.date().atTime(r.end()).isAfter(LocalDateTime.now())) {
+                    continue;
+                }
+                OpeningHours h = hours.stream()
+                        .filter(row -> row.weekday() == r.date().getDayOfWeek().getValue())
+                        .findFirst()
+                        .orElseThrow();
+                if (h.closed() || r.start().isBefore(h.opening()) || r.end().isAfter(h.closing())) {
+                    throw new IllegalArgumentException("Jadwal memotong reservasi aktif.");
+                }
+            }
+            for (OpeningHours h : hours) {
+                schedules.save(c, fieldId, h);
+            }
+            return null;
+        });
+    }
 }

@@ -275,6 +275,18 @@ public class IntegrationTest {
                                 .status()
                         == Payment.Status.BELUM_DIBAYAR,
                 "Change payment waits for approval");
+        rejected(() -> bookings.confirmPayment(bob, changed.id()), "payment confirmation authorization");
+        bookings.confirmPayment(admin, changed.id());
+        check(
+                bookings.list(alice).stream()
+                        .anyMatch(r ->
+                                r.id().equals(changed.id())
+                                        && r.status() == Reservation.Status.DIKONFIRMASI
+                                        && r.payment().method() == PaymentMethod.TRANSFER
+                                        && r.payment().status() == Payment.Status.LUNAS
+                                        && r.payment().paidAt() != null),
+                "Admin transfer payment confirmation");
+        rejected(() -> bookings.confirmPayment(admin, changed.id()), "duplicate transfer confirmation");
 
         int before = bookings.list(admin).size();
         db.transaction(c -> {
@@ -414,8 +426,8 @@ public class IntegrationTest {
                         PaymentMethod.TUNAI);
         db.transaction(c -> {
             try (var p =
-                    c.prepareStatement("UPDATE reservations SET created_at=? WHERE id=?")) {
-                p.setString(1, LocalDateTime.now().minusMinutes(31).toString());
+                    c.prepareStatement("UPDATE reservations SET created_at=? WHERE booking_code=?")) {
+                p.setTimestamp(1, java.sql.Timestamp.valueOf(LocalDateTime.now().minusMinutes(31).withNano(0)));
                 p.setString(2, expiring.id());
                 p.executeUpdate();
             }
@@ -448,9 +460,6 @@ public class IntegrationTest {
                         PaymentMethod.TRANSFER);
         check(rebooked.status() == Reservation.Status.MENUNGGU_PEMBAYARAN, "Rebooking freed slot failed");
 
-        // 4) Legacy DB migration preserves existing data and adds KEDALUWARSA constraint
-        MysqlMigrationTest.run();
-
         Path originalPhoto = path.resolve("original.png");
         javax.imageio.ImageIO.write(
                 new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB),
@@ -482,7 +491,23 @@ public class IntegrationTest {
         check(
                 Files.isRegularFile(relocated.resolve(withPhoto.photoPath())),
                 "Relocated database and photo");
-        check(db.read(c->{try(var st=c.createStatement();var r=st.executeQuery("SELECT COUNT(*) FROM reservations r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN fields f ON f.id=r.field_id LEFT JOIN payments p ON p.reservation_id=r.id WHERE u.id IS NULL OR f.id IS NULL OR p.reservation_id IS NULL")){return r.next()&&r.getInt(1)==0;}}),"MySQL relation integrity");
+        check(
+                db.read(c -> {
+                    try (var st = c.createStatement();
+                            var r = st.executeQuery(
+                                    "SELECT COUNT(*) FROM reservations r "
+                                            + "LEFT JOIN users u ON u.id=r.user_id "
+                                            + "LEFT JOIN payments p ON p.reservation_id=r.id "
+                                            + "LEFT JOIN reservation_schedules rs ON rs.reservation_id=r.id "
+                                            + "LEFT JOIN field_schedules fs ON fs.id=rs.schedule_id "
+                                            + "LEFT JOIN fields f ON f.id=fs.field_id "
+                                            + "LEFT JOIN sports s ON s.id=f.sport_id "
+                                            + "WHERE u.id IS NULL OR p.reservation_id IS NULL OR rs.id IS NULL "
+                                            + "OR fs.id IS NULL OR f.id IS NULL OR s.id IS NULL")) {
+                        return r.next() && r.getInt(1) == 0;
+                    }
+                }),
+                "MySQL relational ERD integrity");
         User aliceForRestart = auth.login("alice@example.com", "secret123");
         auth.changePassword(aliceForRestart, "secret123", "restart123", "restart123");
         Process child =

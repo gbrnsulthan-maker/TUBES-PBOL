@@ -149,8 +149,15 @@ public class DemoScreenshotRunner {
         ui(() -> {
             try {
                 @SuppressWarnings("unchecked")
+                var fieldsList = (java.util.List<SportField>) field(frame, "fieldData");
+                String targetFieldId = fieldsList.stream()
+                        .filter(f -> f.type().equals(SportField.SportType.FUTSAL))
+                        .map(SportField::id)
+                        .findFirst()
+                        .orElseGet(() -> fieldsList.get(0).id());
+                @SuppressWarnings("unchecked")
                 var cb = (Consumer<String>) field(field(frame, "fieldListPanel"), "onFieldSelected");
-                cb.accept("f-002");
+                cb.accept(targetFieldId);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }

@@ -1,6 +1,7 @@
 package com.sportfield.model;
 
 import java.time.LocalTime;
+import java.util.Locale;
 import java.util.Objects;
 
 /** Immutable field data. Money is stored as whole rupiah, never floating point. */
@@ -13,15 +14,57 @@ public record SportField(
         LocalTime closing,
         boolean active,
         String description,
-        String photoPath, String location, String facilities, String surface) {
+        String photoPath,
+        String location,
+        String facilities,
+        String surface) {
+
     public record SportType(String name) {
-        public static final SportType BADMINTON = new SportType("BADMINTON"), FUTSAL = new SportType("FUTSAL"), BASKETBALL = new SportType("BASKETBALL"), TENNIS = new SportType("TENNIS");
-        public SportType { if (name == null || name.isBlank()) throw new IllegalArgumentException("Kategori wajib diisi."); name = name.trim().toUpperCase(java.util.Locale.ROOT); }
-        public static SportType valueOf(String name) { return new SportType(name); }
+        public static final SportType BADMINTON = new SportType("Badminton");
+        public static final SportType FUTSAL = new SportType("Futsal");
+        public static final SportType BASKETBALL = new SportType("Basketball");
+        public static final SportType TENNIS = new SportType("Tennis");
+
+        public SportType {
+            if (name == null || name.isBlank()) {
+                throw new IllegalArgumentException("Kategori wajib diisi.");
+            }
+            name = name.trim();
+        }
+
+        public static SportType valueOf(String name) {
+            return new SportType(name);
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof SportType other)) return false;
+            return name.equalsIgnoreCase(other.name);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.toLowerCase(Locale.ROOT).hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
     }
-    public SportField(String id, String name, SportType type, long rate, LocalTime opening, LocalTime closing,
-            boolean active, String description, String photoPath) {
-        this(id,name,type,rate,opening,closing,active,description,photoPath,"","","INDOOR");
+
+    public SportField(
+            String id,
+            String name,
+            SportType type,
+            long rate,
+            LocalTime opening,
+            LocalTime closing,
+            boolean active,
+            String description,
+            String photoPath) {
+        this(id, name, type, rate, opening, closing, active, description, photoPath, "", "", "INDOOR");
     }
 
     public SportField {
@@ -43,8 +86,14 @@ public record SportField(
                     "Jam buka harus sebelum jam tutup, dalam jam penuh.");
         description = description == null ? "" : description;
         photoPath = photoPath == null ? "" : photoPath;
-        location = location == null ? "" : location.trim(); facilities = facilities == null ? "" : facilities.trim();
-        surface = surface == null ? "INDOOR" : surface;
+        location = location == null ? "" : location.trim();
+        facilities = facilities == null ? "" : facilities.trim();
+        surface = surface == null || surface.isBlank() ? "INDOOR" : surface.trim().toUpperCase(Locale.ROOT);
+    }
+
+    public SportField withId(String newId) {
+        return new SportField(
+                newId, name, type, hourlyRate, opening, closing, active, description, photoPath, location, facilities, surface);
     }
 
     public SportField withSchedule(LocalTime start, LocalTime end) {

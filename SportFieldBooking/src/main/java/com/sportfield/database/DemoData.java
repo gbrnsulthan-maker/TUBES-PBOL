@@ -24,17 +24,30 @@ public final class DemoData {
         if (!needsSeed) return;
 
         String customerHash = PasswordHasher.hash("demo123");
-        List<SportField> demoFields = createDemoFields();
-        List<User> demoCustomers = createDemoCustomers();
+        List<SportField> demoFieldTemplates = createDemoFields();
+        List<User> demoCustomerTemplates = createDemoCustomers();
 
         db.transaction(c -> {
-            for (SportField f : demoFields) {
-                if (fieldRepo.find(c, f.id()) == null) fieldRepo.save(c, f);
+            List<SportField> existingFields = fieldRepo.findAll(c);
+            List<SportField> savedFields = new ArrayList<>(existingFields);
+            for (SportField f : demoFieldTemplates) {
+                boolean exists = existingFields.stream().anyMatch(e -> e.name().equalsIgnoreCase(f.name()));
+                if (!exists) {
+                    savedFields.add(fieldRepo.save(c, f));
+                }
             }
-            for (User u : demoCustomers) {
-                if (userRepo.findByEmail(c, u.email()) == null) userRepo.insert(c, u, customerHash);
+            List<User> savedCustomers = new ArrayList<>();
+            for (User u : demoCustomerTemplates) {
+                var found = userRepo.findByEmail(c, u.email());
+                if (found == null) {
+                    savedCustomers.add(userRepo.insert(c, u, customerHash));
+                } else {
+                    savedCustomers.add(found.user());
+                }
             }
-            if (!resRepo.findAll(c, null).isEmpty()) return null;
+            if (!resRepo.findAll(c, null).isEmpty() || savedFields.isEmpty() || savedCustomers.isEmpty()) {
+                return null;
+            }
 
             Random rng = new Random(42);
             LocalDate today = LocalDate.now();
@@ -43,8 +56,8 @@ public final class DemoData {
                 LocalDate date = today.plusDays(dayOffset);
                 int perDay = dayOffset <= 0 ? 3 + rng.nextInt(2) : 2 + rng.nextInt(2);
                 for (int k = 0; k < perDay; k++) {
-                    SportField f = demoFields.get((seq + k) % demoFields.size());
-                    User u = demoCustomers.get((seq * 3 + k) % demoCustomers.size());
+                    SportField f = savedFields.get((seq + k) % savedFields.size());
+                    User u = savedCustomers.get((seq * 3 + k) % savedCustomers.size());
                     int startHour = 8 + ((k * 3 + Math.abs(dayOffset)) % 10);
                     int duration = 1 + (seq % 3);
                     if (startHour + duration > f.closing().getHour()) duration = 1;
@@ -102,11 +115,11 @@ public final class DemoData {
                                             PaymentMethod.TUNAI, Payment.Status.DIBATALKAN, null);
                         }
                     }
-                    String id = String.format("RSV-DEMO-%03d", seq++);
+                    String code = String.format("RSV-DEMO-%03d", seq++);
                     resRepo.insert(
                             c,
                             new Reservation(
-                                    id,
+                                    code,
                                     u.id(),
                                     u.name(),
                                     f.id(),
@@ -126,20 +139,19 @@ public final class DemoData {
 
     private static List<SportField> createDemoFields() {
         return List.of(
-                field("f-001", "Lapangan Badminton A", SportField.SportType.BADMINTON, 75000, 8, 22, "Indoor, lantai vinyl, 2 net standar BWF", "classpath:/images/badminton.jpg"),
-                field("f-002", "Lapangan Futsal B", SportField.SportType.FUTSAL, 120000, 8, 22, "Ukuran 25x15m, rumput sintetis & lampu LED", "classpath:/images/futsal.jpg"),
-                field("f-003", "Lapangan Basketball C", SportField.SportType.BASKETBALL, 100000, 8, 22, "Full court indoor, lantai kayu parket", "classpath:/images/basketball.jpg"),
-                field("f-004", "Lapangan Tennis D", SportField.SportType.TENNIS, 90000, 7, 21, "Hard court outdoor dengan pencahayaan malam", "classpath:/images/tennis.jpg"),
-                field("f-005", "Lapangan Badminton E", SportField.SportType.BADMINTON, 80000, 8, 22, "Indoor VIP, karpet hijau anti-slip", "classpath:/images/badminton.jpg"),
-                field("f-006", "Lapangan Futsal F", SportField.SportType.FUTSAL, 140000, 8, 23, "Lapangan interlock premium, tribun penonton", "classpath:/images/futsal.jpg"),
-                field("f-007", "Lapangan Basketball G", SportField.SportType.BASKETBALL, 110000, 8, 22, "Ring akrilik tempered, papan skor digital", "classpath:/images/basketball.jpg"),
-                field("f-008", "Lapangan Tennis H", SportField.SportType.TENNIS, 95000, 6, 21, "Lapangan hard court dengan area tunggu teduh", "classpath:/images/tennis.jpg"),
-                field("f-009", "Lapangan Badminton I", SportField.SportType.BADMINTON, 70000, 8, 22, "Indoor reguler, sirkulasi udara baik", "classpath:/images/badminton.jpg"),
-                field("f-010", "Lapangan Futsal J", SportField.SportType.FUTSAL, 130000, 8, 22, "Rumput sintetis generasi baru, ruang ganti", "classpath:/images/futsal.jpg"));
+                field("Lapangan Badminton A", SportField.SportType.BADMINTON, 75000, 8, 22, "Indoor, lantai vinyl, 2 net standar BWF", "classpath:/images/badminton.jpg"),
+                field("Lapangan Futsal B", SportField.SportType.FUTSAL, 120000, 8, 22, "Ukuran 25x15m, rumput sintetis & lampu LED", "classpath:/images/futsal.jpg"),
+                field("Lapangan Basketball C", SportField.SportType.BASKETBALL, 100000, 8, 22, "Full court indoor, lantai kayu parket", "classpath:/images/basketball.jpg"),
+                field("Lapangan Tennis D", SportField.SportType.TENNIS, 90000, 7, 21, "Hard court outdoor dengan pencahayaan malam", "classpath:/images/tennis.jpg"),
+                field("Lapangan Badminton E", SportField.SportType.BADMINTON, 80000, 8, 22, "Indoor VIP, karpet hijau anti-slip", "classpath:/images/badminton.jpg"),
+                field("Lapangan Futsal F", SportField.SportType.FUTSAL, 140000, 8, 23, "Lapangan interlock premium, tribun penonton", "classpath:/images/futsal.jpg"),
+                field("Lapangan Basketball G", SportField.SportType.BASKETBALL, 110000, 8, 22, "Ring akrilik tempered, papan skor digital", "classpath:/images/basketball.jpg"),
+                field("Lapangan Tennis H", SportField.SportType.TENNIS, 95000, 6, 21, "Lapangan hard court dengan area tunggu teduh", "classpath:/images/tennis.jpg"),
+                field("Lapangan Badminton I", SportField.SportType.BADMINTON, 70000, 8, 22, "Indoor reguler, sirkulasi udara baik", "classpath:/images/badminton.jpg"),
+                field("Lapangan Futsal J", SportField.SportType.FUTSAL, 130000, 8, 22, "Rumput sintetis generasi baru, ruang ganti", "classpath:/images/futsal.jpg"));
     }
 
     private static SportField field(
-            String id,
             String name,
             SportField.SportType type,
             long rate,
@@ -148,7 +160,7 @@ public final class DemoData {
             String desc,
             String photo) {
         return new SportField(
-                id,
+                null,
                 name,
                 type,
                 rate,
@@ -170,7 +182,7 @@ public final class DemoData {
         for (int i = 0; i < names.length; i++) {
             list.add(
                     new User(
-                            "demo-user-" + (i + 1),
+                            null,
                             names[i],
                             "customer" + (i + 1) + "@demo.com",
                             String.format("08123456%04d", 1000 + i),

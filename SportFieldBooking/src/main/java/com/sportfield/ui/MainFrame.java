@@ -273,17 +273,25 @@ public class MainFrame extends JFrame {
                 work(
                         () -> fields.save(currentUser, f),
                         r -> refreshData(() -> showPage("A_FIELDS"))));
-        addFieldPanel.setOnCancel(() -> showPage("A_FIELDS"));
+        addFieldPanel.setOnCancel(() -> {
+            manageFieldPanel.resetTableEditing();
+            showPage("A_FIELDS");
+        });
         manageSchedulePanel.setOnSave(() -> {
             String id=manageSchedulePanel.getSelectedFieldId();if(id==null)return;
             try { var hours=manageSchedulePanel.getHours();work(()->{fields.saveSchedule(currentUser,id,hours);return null;},r->refreshData(()->showPage("A_SCHEDULE"))); }
             catch(IllegalArgumentException e){showError(e.getMessage());}
         });
-        adminReservationPanel.setOnConfirmCash(id -> {
-            if (confirm("Konfirmasi uang tunai sudah diterima?"))
+        adminReservationPanel.setOnConfirmPayment(id -> {
+            Reservation target = reservationData.stream()
+                    .filter(r -> r.id().equals(id))
+                    .findFirst()
+                    .orElse(null);
+            String methodName = target != null ? target.payment().method().displayName() : "Tunai/Transfer";
+            if (confirm("Konfirmasi penerimaan pembayaran " + methodName + " untuk reservasi " + id + "?"))
                 work(
                         () -> {
-                            bookings.confirmCash(currentUser, id);
+                            bookings.confirmPayment(currentUser, id);
                             return null;
                         },
                         r -> refreshData(() -> showPage("A_RESERVATIONS")));
@@ -333,7 +341,7 @@ public class MainFrame extends JFrame {
                         slotSelectionPanel.getPricePerHour());
         reservationFormPanel.setReservationDetails(
                 f.name(),
-                f.type().name(),
+                com.sportfield.ui.components.FieldVisuals.capitalize(f.type().name()),
                 DisplayFormat.date(pendingReservation.date()),
                 start + " - " + start.plusHours(selected.length),
                 selected.length,
@@ -396,9 +404,10 @@ public class MainFrame extends JFrame {
 
     private record ScreenData(List<SportField> fields, List<Reservation> reservations, List<Category> categories, java.util.Map<String,List<OpeningHours>> schedules) {}
     private ScreenData loadScreenData(User user) {
-        List<SportField> all=fields.list();java.util.Map<String,List<OpeningHours>> schedules=new java.util.HashMap<>();
-        if(user.isAdmin())for(SportField f:all)schedules.put(f.id(),fields.schedule(f.id()));
-        return new ScreenData(all,bookings.list(user),fields.categories(),schedules);
+        List<SportField> all = fields.list();
+        java.util.Map<String, List<OpeningHours>> schedules =
+                user.isAdmin() ? fields.allSchedules(all) : java.util.Map.of();
+        return new ScreenData(all, bookings.list(user), fields.categories(), schedules);
     }
 
     private void refreshData(Runnable after) {
@@ -410,8 +419,13 @@ public class MainFrame extends JFrame {
                     fieldData = data.fields();
                     reservationData = data.reservations();
                     List<SportField> active =
-                            fieldData.stream().filter(SportField::active).filter(f -> data.categories().stream().anyMatch(c -> c.active() && c.name().equals(f.type().name()))).toList();
+                            fieldData.stream()
+                                    .filter(SportField::active)
+                                    .filter(f -> data.categories().stream()
+                                            .anyMatch(c -> c.active() && c.name().equalsIgnoreCase(f.type().name())))
+                                    .toList();
                     addFieldPanel.setCategories(data.categories());
+                    fieldListPanel.setCategories(data.categories());
                     manageSchedulePanel.setSchedules(data.schedules());
                     fieldDetailPanel.setCatalogFields(active);
                     if (fieldsChanged || !active.equals(previousActive)) {
@@ -459,6 +473,7 @@ public class MainFrame extends JFrame {
     }
 
     private void showPage(String page) {
+        if ("A_FIELDS".equals(page)) manageFieldPanel.resetTableEditing();
         if ("A_TOOLS".equals(page)) adminTools.reload();
         contentLayout.show(contentPanel, page);
         int index = switch (page) {

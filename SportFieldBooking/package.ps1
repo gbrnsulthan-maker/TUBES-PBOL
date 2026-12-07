@@ -11,10 +11,10 @@ foreach ($item in @('run.bat','run-demo.bat','build.ps1','test.ps1','package.ps1
 }
 $libsDest = Join-Path $project 'libs'
 New-Item -ItemType Directory -Path $libsDest | Out-Null
-foreach ($lib in @('flatlaf-3.4.jar','sqlite-jdbc-3.53.1.0.jar','README.md')) {
+foreach ($lib in @('flatlaf-3.4.jar','mysql-connector-j-9.5.0.jar','README.md')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "libs/$lib") -Destination $libsDest
 }
-Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Recurse -File | Where-Object { $_.Extension -in @('.java','.jpg','.jpeg','.png') -or $_.Name -eq 'CREDITS.md' } | ForEach-Object {
+Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Recurse -File | Where-Object { $_.Extension -in @('.java','.sql','.jpg','.jpeg','.png') -or $_.Name -eq 'CREDITS.md' } | ForEach-Object {
     $rel = $_.FullName.Substring($PSScriptRoot.Length + 1)
     $dest = Join-Path $project $rel
     New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
