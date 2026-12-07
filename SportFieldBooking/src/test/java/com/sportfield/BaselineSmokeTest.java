@@ -609,8 +609,14 @@ public class BaselineSmokeTest {
                 saveScreenshot("02-customer-dashboard.png");
                 showPage("C_FIELDS");
                 saveScreenshot("03-customer-fields.png");
+                List<SportField> loadedFields = (List<SportField>) field(frame, "fieldData");
+                String futsalId = loadedFields.stream()
+                        .filter(f -> f.type().equals(SportField.SportType.FUTSAL))
+                        .map(SportField::id)
+                        .findFirst()
+                        .orElseThrow();
                 ((Consumer<String>) field(field(frame, "fieldListPanel"), "onFieldSelected"))
-                        .accept("f-002");
+                        .accept(futsalId);
                 check(
                         ((JPanel) field(frame, "fieldDetailPanel")).isVisible(),
                         "Detail callback lost");
@@ -624,10 +630,10 @@ public class BaselineSmokeTest {
                                         .getLayoutComponent(BorderLayout.EAST);
                 openRecommendation.doClick();
                 check(
-                        !((SportField) field(detailPanel, "field")).id().equals("f-002"),
+                        !((SportField) field(detailPanel, "field")).id().equals(futsalId),
                         "Recommendation did not open its field detail");
                 ((Consumer<String>) field(field(frame, "fieldListPanel"), "onFieldSelected"))
-                        .accept("f-002");
+                        .accept(futsalId);
                 saveScreenshotAtSize("03b-customer-detail.png", 1366, 768);
                 SlotSelectionPanel slots = (SlotSelectionPanel) field(frame, "slotSelectionPanel");
                 slots.setSelectedDate(LocalDate.now().plusDays(1));
@@ -1067,6 +1073,62 @@ public class BaselineSmokeTest {
                 saveScreenshotAtSize("09-admin-report.png", 1366, 768);
                 showPage("A_FIELDS");
                 saveScreenshot("10-admin-fields.png");
+            });
+            String[] firstRowFieldIdHolder = {null};
+            ui(() -> {
+                JTable manageTable = (JTable) field(field(frame, "manageFieldPanel"), "table");
+                firstRowFieldIdHolder[0] = manageTable.getValueAt(0, 6).toString();
+            });
+            for (int attempt = 0; attempt < 3; attempt++) {
+                int currentAttempt = attempt + 1;
+                ui(() -> {
+                    JTable manageTable = (JTable) field(field(frame, "manageFieldPanel"), "table");
+                    check(
+                            firstRowFieldIdHolder[0].equals(manageTable.getValueAt(0, 6).toString()),
+                            "Field ID in action column corrupted before attempt " + currentAttempt);
+                    check(
+                            manageTable.editCellAt(0, 6),
+                            "Edit action cell did not activate on attempt " + currentAttempt);
+                    Container editorPanel = (Container) manageTable.getEditorComponent();
+                    JLabel editLbl = null;
+                    for (Component comp : editorPanel.getComponents()) {
+                        if (comp instanceof JLabel lbl && "Edit".equals(lbl.getText())) {
+                            editLbl = lbl;
+                            break;
+                        }
+                    }
+                    check(editLbl != null, "Edit label missing in action cell");
+                    editLbl.dispatchEvent(
+                            new java.awt.event.MouseEvent(
+                                    editLbl,
+                                    java.awt.event.MouseEvent.MOUSE_CLICKED,
+                                    System.currentTimeMillis(),
+                                    0,
+                                    5,
+                                    5,
+                                    1,
+                                    false));
+                });
+                ui(() -> {
+                    Object add = field(frame, "addFieldPanel");
+                    check(
+                            ((JPanel) add).isVisible()
+                                    && firstRowFieldIdHolder[0].equals(field(add, "editingId")),
+                            "Repeated Edit click failed to open row 0 on attempt " + currentAttempt);
+                    Object preview = field(add, "photoPreview");
+                    check(
+                            field(preview, "source") != null,
+                            "Edit field photo preview was empty on attempt " + currentAttempt);
+                    ((Runnable) field(add, "onCancel")).run();
+                    JTable manageTable = (JTable) field(field(frame, "manageFieldPanel"), "table");
+                    check(
+                            ((JPanel) field(frame, "manageFieldPanel")).isVisible()
+                                    && !manageTable.isEditing()
+                                    && firstRowFieldIdHolder[0].equals(manageTable.getValueAt(0, 6).toString()),
+                            "Returning from Edit left stale editing state on attempt " + currentAttempt);
+                });
+            }
+            ui(() -> {
                 Object manage = field(frame, "manageFieldPanel");
                 ((Runnable) field(manage, "onAddField")).run();
                 check(

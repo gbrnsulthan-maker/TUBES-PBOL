@@ -27,8 +27,9 @@ public class FieldListPanel extends JPanel {
     private Consumer<String> onFieldSelected;
     private Consumer<String> onFilterChanged;
     private List<SportField> currentFields = List.of();
+    private List<Category> activeCategories = List.of();
     private String selectedSport = "";
-    private final JComboBox<String> categoryFilter=new JComboBox<>();
+    private final JComboBox<String> categoryFilter = new JComboBox<>();
 
     public FieldListPanel() {
         setLayout(new BorderLayout());
@@ -82,9 +83,14 @@ public class FieldListPanel extends JPanel {
                         });
         searchRow.add(searchField, BorderLayout.WEST);
 
-        categoryFilter.addItem("Semua olahraga");categoryFilter.setFont(Theme.FONT_BODY);
-        categoryFilter.addActionListener(e->{selectedSport=categoryFilter.getSelectedIndex()>0?categoryFilter.getSelectedItem().toString():"";refreshFieldCards();});
-        searchRow.add(categoryFilter,BorderLayout.CENTER);
+        categoryFilter.addItem("Semua olahraga");
+        FieldVisuals.styleCombo(categoryFilter);
+        categoryFilter.addActionListener(e -> {
+            Object item = categoryFilter.getSelectedItem();
+            selectedSport = (categoryFilter.getSelectedIndex() > 0 && item != null) ? item.toString() : "";
+            refreshFieldCards();
+        });
+        searchRow.add(categoryFilter, BorderLayout.CENTER);
 
         topSection.add(titleLabel);
         topSection.add(Box.createVerticalStrut(6));
@@ -155,12 +161,49 @@ public class FieldListPanel extends JPanel {
         }
     }
 
+    public void setCategories(List<Category> categories) {
+        this.activeCategories = categories == null
+                ? List.of()
+                : categories.stream().filter(Category::active).toList();
+        rebuildCategoryFilter();
+    }
+
     public void setFields(List<SportField> fields) {
         this.currentFields = List.copyOf(fields);
-        String selected=selectedSport;categoryFilter.removeAllItems();categoryFilter.addItem("Semua olahraga");
-        fields.stream().map(f->f.type().name()).distinct().sorted().forEach(categoryFilter::addItem);
-        categoryFilter.setSelectedItem(selected.isEmpty()?"Semua olahraga":selected);
+        rebuildCategoryFilter();
         refreshFieldCards();
+    }
+
+    private void rebuildCategoryFilter() {
+        String selected = selectedSport;
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        for (Category c : activeCategories) {
+            names.add(FieldVisuals.capitalize(c.name()));
+        }
+        currentFields.stream()
+                .map(f -> FieldVisuals.capitalize(f.type().name()))
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .forEach(names::add);
+
+        java.util.List<String> sortedNames = names.stream()
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+
+        categoryFilter.removeAllItems();
+        categoryFilter.addItem("Semua olahraga");
+        for (String name : sortedNames) {
+            categoryFilter.addItem(name);
+        }
+        if (selected != null && !selected.isEmpty()) {
+            for (int i = 1; i < categoryFilter.getItemCount(); i++) {
+                if (categoryFilter.getItemAt(i).equalsIgnoreCase(selected)) {
+                    categoryFilter.setSelectedIndex(i);
+                    return;
+                }
+            }
+        }
+        selectedSport = "";
+        categoryFilter.setSelectedIndex(0);
     }
 
     public void setOnFieldSelected(Consumer<String> onSelect) {

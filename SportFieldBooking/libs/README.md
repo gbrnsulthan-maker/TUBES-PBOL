@@ -1,9 +1,13 @@
-# Dependency runtime
+# Dependency Runtime (`SportFieldBooking/libs`)
 
-- `flatlaf-3.4.jar`: dependency UI yang sudah tersedia pada baseline.
-- `sqlite-jdbc-3.53.1.0.jar`: driver [Xerial SQLite JDBC](https://github.com/xerial/sqlite-jdbc), diunduh dari [Maven Central](https://repo.maven.apache.org/maven2/org/xerial/sqlite-jdbc/3.53.1.0/). Native library dibundel di JAR; tidak perlu server SQLite atau SLF4J tambahan untuk konfigurasi ini.
+Daftar pustaka JAR aktif yang digunakan aplikasi desktop **SportField Booking** (tanpa framework eksternal tambahan):
 
-SHA-256 SQLite JAR (diverifikasi terhadap checksum Maven Central):
-`28aceecfcc9535645bd19fa988385703c7b89982c1506a6855f5942b4032eca6`
+- `flatlaf-3.4.jar`: Look and Feel modern untuk Java Swing (`com.formdev.flatlaf.FlatLightLaf`).
+- `mysql-connector-j-9.5.0.jar`: Driver resmi [MySQL Connector/J](https://dev.mysql.com/downloads/connector/j/) (JDBC) untuk koneksi ke database MySQL/MariaDB `sportfield_booking`.
 
-Lisensi dependency terdapat di dalam JAR masing-masing. Formatter pengembangan tidak menjadi dependency aplikasi atau bagian paket pengumpulan.
+## Checksum SHA-256
+
+- `flatlaf-3.4.jar`: `7deaf7ed7d4cca45cae504cfc92f2760ef5076d92b6b41398dea4fc777d1ae24`
+- `mysql-connector-j-9.5.0.jar`: `f2ca3dfaf00d4aa311470db7ea3051962944ba0cb60005a2f75467549c39f425`
+
+Lisensi masing-masing pustaka terdapat di dalam arsip JAR terkait. Kedua file JAR di atas otomatis disalin ke paket distribusi saat menjalankan `SportFieldBooking/package.ps1`.

@@ -56,6 +56,7 @@ public class AddFieldPanel extends JPanel {
     private JRadioButton rbTersedia;
     private JRadioButton rbTidak;
     private PhotoPreview photoPreview;
+    private JLabel photoHintLabel;
     private RoundedButton saveBtn;
 
     private final JLabel errNama = errorLabel();
@@ -177,6 +178,11 @@ public class AddFieldPanel extends JPanel {
         jenisCombo = new JComboBox<>(items);
         FieldVisuals.styleCombo(jenisCombo);
         sizeFull(jenisCombo, 44);
+        jenisCombo.addActionListener(e -> {
+            if (fotoPath.isBlank()) {
+                refreshPhotoPreview();
+            }
+        });
         col.add(jenisCombo);
         col.add(errJenis);
         col.add(Box.createVerticalStrut(12));
@@ -269,6 +275,13 @@ public class AddFieldPanel extends JPanel {
         remove.addActionListener(e -> {
             setPhoto("");
             errFoto.setText(" ");
+            if (selectedSportType() != null) {
+                photoHintLabel.setText(
+                        "Foto kustom dihapus. Pratinjau menampilkan foto bawaan kategori (JPG/PNG maks. 2 MB).");
+            } else {
+                photoHintLabel.setText(
+                        "JPG atau PNG, maksimal 2 MB. Tanpa foto, memakai foto bawaan sesuai jenis olahraga.");
+            }
         });
 
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -281,14 +294,13 @@ public class AddFieldPanel extends JPanel {
         col.add(row);
 
         col.add(errFoto);
-        JLabel hint =
+        photoHintLabel =
                 new JLabel(
-                        "JPG atau PNG, maksimal 2 MB. Tanpa foto, kartu memakai warna sesuai jenis"
-                            + " olahraga.");
-        hint.setFont(Theme.FONT_SMALL);
-        hint.setForeground(Theme.TEXT_SECONDARY);
-        hint.setAlignmentX(LEFT_ALIGNMENT);
-        col.add(hint);
+                        "JPG atau PNG, maksimal 2 MB. Tanpa foto, memakai foto bawaan sesuai jenis olahraga.");
+        photoHintLabel.setFont(Theme.FONT_SMALL);
+        photoHintLabel.setForeground(Theme.TEXT_SECONDARY);
+        photoHintLabel.setAlignmentX(LEFT_ALIGNMENT);
+        col.add(photoHintLabel);
 
         return col;
     }
@@ -341,6 +353,8 @@ public class AddFieldPanel extends JPanel {
         jenisCombo.setEnabled(true);
         rbTersedia.setSelected(true);
         setPhoto("");
+        photoHintLabel.setText(
+                "JPG atau PNG, maksimal 2 MB. Tanpa foto, memakai foto bawaan sesuai jenis olahraga.");
         clearErrors();
     }
 
@@ -353,14 +367,33 @@ public class AddFieldPanel extends JPanel {
         jamBuka = field.opening().toString();
         jamTutup = field.closing().toString();
         titleLabel.setText("Edit Lapangan");
+        subtitleLabel.setText("Perbarui data lapangan. Klik 'Pilih Foto' jika ingin mengganti foto.");
         saveBtn.setText("Simpan Perubahan");
         namaField.setText(field.name());
         hargaField.setText(Long.toString(field.hourlyRate()));
-        jenisCombo.setSelectedItem(field.type().name());
+        selectJenis(field.type().name());
         jenisCombo.setEnabled(false);
         rbTersedia.setSelected(field.active());
         rbTidak.setSelected(!field.active());
         setPhoto(field.photoPath());
+        photoHintLabel.setText(
+                "Foto saat ini ditampilkan. Klik 'Pilih Foto' untuk mengganti dengan foto baru (JPG/PNG maks. 2 MB).");
+    }
+
+    private void selectJenis(String typeName) {
+        if (typeName == null) return;
+        for (int i = 0; i < JENIS.length; i++) {
+            if (JENIS[i].equalsIgnoreCase(typeName)) {
+                jenisCombo.setSelectedIndex(i + 1);
+                return;
+            }
+        }
+        String display = FieldVisuals.capitalize(typeName);
+        String[] expanded = java.util.Arrays.copyOf(JENIS, JENIS.length + 1);
+        expanded[JENIS.length] = typeName;
+        JENIS = expanded;
+        jenisCombo.addItem(display);
+        jenisCombo.setSelectedIndex(JENIS.length);
     }
 
     public void setOnSave(Consumer<SportField> onSave) {
@@ -486,11 +519,24 @@ public class AddFieldPanel extends JPanel {
             return;
         }
         setPhoto(file.getAbsolutePath());
+        photoHintLabel.setText(
+                "Foto baru dipilih. Klik '" + saveBtn.getText() + "' untuk menyimpan perubahan.");
+    }
+
+    private String selectedSportType() {
+        int idx = jenisCombo.getSelectedIndex();
+        return idx > 0 && idx - 1 < JENIS.length ? JENIS[idx - 1] : null;
     }
 
     private void setPhoto(String path) {
         fotoPath = path == null ? "" : path;
-        photoPreview.setPath(fotoPath);
+        refreshPhotoPreview();
+    }
+
+    private void refreshPhotoPreview() {
+        if (photoPreview != null) {
+            photoPreview.setPhoto(fotoPath, selectedSportType());
+        }
     }
 
     // ════════════════════════════════════════
@@ -592,8 +638,16 @@ public class AddFieldPanel extends JPanel {
                     });
         }
 
-        void setPath(String path) {
-            source = FieldVisuals.loadImage(path);
+        void setPhoto(String path, String fallbackType) {
+            if (path != null && !path.isBlank()) {
+                source = fallbackType != null
+                        ? FieldVisuals.loadImageOrDefault(path, fallbackType)
+                        : FieldVisuals.loadImage(path);
+            } else if (fallbackType != null && !fallbackType.isBlank()) {
+                source = FieldVisuals.loadImageOrDefault("", fallbackType);
+            } else {
+                source = null;
+            }
             rendered = null;
             repaint();
         }
@@ -655,9 +709,19 @@ public class AddFieldPanel extends JPanel {
         }
     }
     public void setCategories(List<Category> categories) {
-        Object selected=jenisCombo.getSelectedItem();
-        JENIS=categories.stream().filter(c->c.active() || (selected!=null && c.name().equalsIgnoreCase(selected.toString()))).map(Category::name).toArray(String[]::new);
-        jenisCombo.removeAllItems();jenisCombo.addItem(PICK_JENIS);for(String name:JENIS)jenisCombo.addItem(FieldVisuals.capitalize(name));
-        if(selected!=null)jenisCombo.setSelectedItem(selected);
+        int prevIdx = jenisCombo.getSelectedIndex();
+        String prevRaw = prevIdx > 0 && prevIdx - 1 < JENIS.length ? JENIS[prevIdx - 1] : null;
+        JENIS = categories.stream()
+                .filter(c -> c.active() || (prevRaw != null && c.name().equalsIgnoreCase(prevRaw)))
+                .map(Category::name)
+                .toArray(String[]::new);
+        jenisCombo.removeAllItems();
+        jenisCombo.addItem(PICK_JENIS);
+        for (String name : JENIS) {
+            jenisCombo.addItem(FieldVisuals.capitalize(name));
+        }
+        if (prevRaw != null) {
+            selectJenis(prevRaw);
+        }
     }
 }

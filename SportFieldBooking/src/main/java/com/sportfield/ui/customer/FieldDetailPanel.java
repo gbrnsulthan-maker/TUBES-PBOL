@@ -236,13 +236,13 @@ public class FieldDetailPanel extends JPanel {
         information.setBorder(new EmptyBorder(10, 16, 10, 16));
         CardPanel infoGrid = new CardPanel(12, false, false);
         infoGrid.setBackground(INFO_BG);
-        infoGrid.setLayout(new GridLayout(2, 2, 12, 6));
+        infoGrid.setLayout(new GridLayout(3, 2, 12, 6));
         infoGrid.setBorder(new EmptyBorder(7, 10, 7, 10));
         infoGrid.setAlignmentX(LEFT_ALIGNMENT);
         infoGrid.add(createInfoItem("Jenis olahraga", FieldVisuals.capitalize(field.type().name())));
-        infoGrid.add(createInfoItem("Lokasi", field.location().isBlank()?"Belum dicantumkan":field.location()));
-        infoGrid.add(createInfoItem("Area", field.surface()));
-        infoGrid.add(createInfoItem("Fasilitas", field.facilities().isBlank()?"Belum dicantumkan":field.facilities()));
+        infoGrid.add(createInfoItem("Lokasi", field.location() == null || field.location().isBlank() ? "Belum dicantumkan" : field.location()));
+        infoGrid.add(createInfoItem("Area", field.surface() == null || field.surface().isBlank() ? "INDOOR" : field.surface()));
+        infoGrid.add(createInfoItem("Fasilitas", field.facilities() == null || field.facilities().isBlank() ? "Belum dicantumkan" : field.facilities()));
         infoGrid.add(createInfoItem("Jam operasional", operatingHours(field)));
         infoGrid.add(createInfoItem("Durasi sewa", "1–3 jam"));
         information.add(infoGrid);

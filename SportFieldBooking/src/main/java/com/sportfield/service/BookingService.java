@@ -13,6 +13,8 @@ public final class BookingService {
     private final FieldRepository fields = new FieldRepository();
     private final ReservationRepository reservations = new ReservationRepository();
     private final UserRepository users = new UserRepository();
+    private final ScheduleRepository schedules = new ScheduleRepository();
+    private final CategoryRepository categories = new CategoryRepository();
 
     public BookingService(Database db) {
         this.db = db;
@@ -41,16 +43,24 @@ public final class BookingService {
         return db.transaction(c -> {
             reservations.expireOverdue(c, LocalDateTime.now());
             SportField base = requiredField(c, fieldId);
-            OpeningHours hours = new ScheduleRepository().forDate(c, base, date);
+            OpeningHours hours = schedules.forDate(c, base, date);
             SportField f = base.withSchedule(hours.opening(), hours.closing());
             var booked = reservations.forDate(c, fieldId, date);
+            Map<LocalTime, String> slotStatuses = schedules.slotStatusesForDate(c, fieldId, date);
+            boolean categoryActive = categories.active(c, f.type().name());
+
             int count = f.closing().getHour() - f.opening().getHour();
             boolean[] free = new boolean[count];
             for (int i = 0; i < count; i++) {
                 LocalTime start = f.opening().plusHours(i);
                 LocalTime end = start.plusHours(1);
+                String slotStatus = slotStatuses.get(start);
+                boolean slotOpen = slotStatus == null || "AVAILABLE".equalsIgnoreCase(slotStatus);
                 free[i] =
-                        f.active() && !hours.closed() && new CategoryRepository().active(c, f.type().name())
+                        f.active()
+                                && !hours.closed()
+                                && categoryActive
+                                && slotOpen
                                 && date.atTime(start).isAfter(LocalDateTime.now())
                                 && booked.stream().noneMatch(r -> overlaps(start, end, r));
             }
@@ -81,24 +91,36 @@ public final class BookingService {
     private Reservation createReservation(
             Connection c, User customer, BookingRequest request, PaymentMethod method)
             throws SQLException {
+        // Kunci baris lapangan terlebih dahulu untuk menserialkan booking bersamaan pada lapangan sama
+        fields.lockForUpdate(c, request.fieldId());
         reservations.expireOverdue(c, LocalDateTime.now());
+
         var account = users.findById(c, customer.id());
-        if(account==null||!account.user().active())throw new IllegalArgumentException("Akun customer tidak aktif.");
+        if (account == null || !account.user().active())
+            throw new IllegalArgumentException("Akun customer tidak aktif.");
+
         SportField base = requiredField(c, request.fieldId());
-        if(request.date()==null)throw new IllegalArgumentException("Tanggal wajib diisi.");
-        OpeningHours hours = new ScheduleRepository().forDate(c, base, request.date());
-        if(hours.closed()||!new CategoryRepository().active(c,base.type().name()))throw new IllegalArgumentException("Lapangan tidak tersedia pada hari tersebut.");
-        SportField f=base.withSchedule(hours.opening(),hours.closing());
+        if (request.date() == null) throw new IllegalArgumentException("Tanggal wajib diisi.");
+
+        OpeningHours hours = schedules.forDate(c, base, request.date());
+        if (hours.closed() || !categories.active(c, base.type().name()))
+            throw new IllegalArgumentException("Lapangan tidak tersedia pada hari tersebut.");
+
+        SportField f = base.withSchedule(hours.opening(), hours.closing());
         validateRequest(f, request);
+
         LocalTime end = request.start().plusHours(request.duration());
         if (reservations.forDate(c, f.id(), request.date()).stream()
-                .anyMatch(r -> overlaps(request.start(), end, r)))
+                .anyMatch(r -> overlaps(request.start(), end, r))) {
             throw new IllegalArgumentException(
                     "Slot baru saja dipesan. Silakan pilih jadwal lain.");
+        }
+
         Payment payment = payment(method);
+        String bookingCode = "RSV-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase(Locale.ROOT);
         Reservation r =
                 new Reservation(
-                        "RSV-" + UUID.randomUUID(),
+                        bookingCode,
                         customer.id(),
                         customer.name(),
                         f.id(),
@@ -111,7 +133,7 @@ public final class BookingService {
                                 ? Reservation.Status.DIKONFIRMASI
                                 : Reservation.Status.MENUNGGU_PEMBAYARAN,
                         payment,
-                        LocalDateTime.now());
+                        LocalDateTime.now().withNano(0));
         reservations.insert(c, r);
         return r;
     }
@@ -140,73 +162,120 @@ public final class BookingService {
     }
 
     public Reservation changePayment(User user, String id, PaymentMethod method) {
+        Objects.requireNonNull(method);
         return db.transaction(c -> {
             reservations.expireOverdue(c, LocalDateTime.now());
             Reservation r = owned(c, user, id);
             requireUnpaid(r);
-            reservations.savePayment(c, id, payment(method));
+            Payment updated = payment(method);
+            reservations.savePayment(c, id, updated);
             reservations.updateStatus(
                     c,
                     id,
                     method.paidOnBooking()
                             ? Reservation.Status.DIKONFIRMASI
                             : Reservation.Status.MENUNGGU_PEMBAYARAN);
+            reservations.recordPaymentHistory(
+                    c,
+                    id,
+                    null,
+                    ReservationRepository.toDbPaymentStatus(r.payment().status()),
+                    ReservationRepository.toDbPaymentStatus(updated.status()),
+                    "Metode pembayaran diubah ke " + ReservationRepository.toDbMethod(method));
             return reservations.find(c, id);
         });
     }
 
-    public void confirmCash(User admin,String id) {
+    public void confirmPayment(User admin, String id) {
         AuthService.requireAdmin(admin);
-        Reservation r=db.read(c->reservations.find(c,id));
-        if(r==null||r.payment().method()!=PaymentMethod.TUNAI)throw new IllegalArgumentException("Hanya pembayaran tunai yang dikonfirmasi di sini.");
-        verifyPayment(admin,id,true,"Uang tunai diterima");
+        Reservation r = db.read(c -> reservations.find(c, id));
+        if (r == null) throw new IllegalArgumentException("Reservasi tidak ditemukan.");
+        verifyPayment(admin, id, true, r.payment().method().confirmationNote());
     }
-    public void cancel(User user,String id) {
-        db.transaction(c->{
-            reservations.expireOverdue(c,LocalDateTime.now());
-            Reservation r=owned(c,user,id);
-            if(!r.canCancel())throw new IllegalArgumentException("Reservasi tidak dapat diajukan pembatalan.");
-            try(var p=c.prepareStatement("INSERT INTO cancellation_requests(reservation_id,previous_status,status,requested_at) VALUES (?,?,'REQUESTED',?)")){
-                p.setString(1,id);p.setString(2,r.status().name());p.setString(3,LocalDateTime.now().toString());p.executeUpdate();
-            }
-            reservations.updateStatus(c,id,Reservation.Status.PENGAJUAN_PEMBATALAN);return null;
+
+    public void confirmCash(User admin, String id) {
+        AuthService.requireAdmin(admin);
+        Reservation r = db.read(c -> reservations.find(c, id));
+        if (r == null || r.payment().method() != PaymentMethod.TUNAI)
+            throw new IllegalArgumentException("Hanya pembayaran tunai yang dikonfirmasi di sini.");
+        confirmPayment(admin, id);
+    }
+
+    public void cancel(User user, String id) {
+        db.transaction(c -> {
+            reservations.expireOverdue(c, LocalDateTime.now());
+            Reservation r = owned(c, user, id);
+            if (!r.canCancel())
+                throw new IllegalArgumentException("Reservasi tidak dapat diajukan pembatalan.");
+            reservations.createCancellationRequest(c, id, user.id(), "Pengajuan pembatalan pelanggan");
+            reservations.updateStatus(c, id, Reservation.Status.PENGAJUAN_PEMBATALAN);
+            return null;
         });
     }
-    public void approveCancellation(User admin,String id) {
+
+    public void approveCancellation(User admin, String id) {
         AuthService.requireAdmin(admin);
-        db.transaction(c->{
-            Reservation r=reservations.find(c,id);
-            if(r==null||r.status()!=Reservation.Status.PENGAJUAN_PEMBATALAN)throw new IllegalArgumentException("Tidak ada pengajuan pembatalan aktif.");
-            reservations.updateStatus(c,id,Reservation.Status.DIBATALKAN);
-            reservations.savePayment(c,id,new Payment(r.payment().method(),Payment.Status.DIBATALKAN,null));
-            try(var p=c.prepareStatement("UPDATE cancellation_requests SET status='APPROVED',reviewed_at=?,admin_id=? WHERE reservation_id=?")){
-                p.setString(1,LocalDateTime.now().toString());p.setString(2,admin.id());p.setString(3,id);p.executeUpdate();
-            } return null;
+        db.transaction(c -> {
+            Reservation r = reservations.find(c, id);
+            if (r == null || r.status() != Reservation.Status.PENGAJUAN_PEMBATALAN)
+                throw new IllegalArgumentException("Tidak ada pengajuan pembatalan aktif.");
+            String prevPayStatus = ReservationRepository.toDbPaymentStatus(r.payment().status());
+            String nextPayStatus = r.payment().status() == Payment.Status.LUNAS ? "REFUNDED" : "REJECTED";
+            reservations.updateStatus(c, id, Reservation.Status.DIBATALKAN);
+            reservations.savePaymentWithDbStatus(
+                    c,
+                    id,
+                    ReservationRepository.toDbMethod(r.payment().method()),
+                    nextPayStatus,
+                    null,
+                    "Pembatalan disetujui admin");
+            reservations.recordPaymentHistory(
+                    c, id, null, prevPayStatus, nextPayStatus, "Pembatalan disetujui admin");
+            reservations.approveCancellationRequest(c, id, admin.id());
+            reservations.releaseSchedules(c, id);
+            return null;
         });
     }
-    public void verifyPayment(User admin,String id,boolean approve,String note) {
+
+    public void verifyPayment(User admin, String id, boolean approve, String note) {
         AuthService.requireAdmin(admin);
-        if(!approve&&(note==null||note.isBlank()))throw new IllegalArgumentException("Alasan penolakan wajib diisi.");
-        db.transaction(c->{
-            reservations.expireOverdue(c,LocalDateTime.now());
-            Reservation r=reservations.find(c,id);
-            if(r==null)throw new IllegalArgumentException("Reservasi tidak ditemukan.");
+        if (!approve && (note == null || note.isBlank()))
+            throw new IllegalArgumentException("Alasan penolakan wajib diisi.");
+        db.transaction(c -> {
+            reservations.expireOverdue(c, LocalDateTime.now());
+            Reservation r = reservations.find(c, id);
+            if (r == null) throw new IllegalArgumentException("Reservasi tidak ditemukan.");
             requireUnpaid(r);
-            if(approve){reservations.savePayment(c,id,new Payment(r.payment().method(),Payment.Status.LUNAS,LocalDateTime.now()));reservations.updateStatus(c,id,Reservation.Status.DIKONFIRMASI);}
-            try(var p=c.prepareStatement("INSERT INTO payment_histories(reservation_id,admin_id,approved,note,changed_at) VALUES (?,?,?,?,?)")){
-                p.setString(1,id);p.setString(2,admin.id());p.setBoolean(3,approve);p.setString(4,note==null?"":note.trim());p.setString(5,LocalDateTime.now().toString());p.executeUpdate();
-            }return null;
+            String cleanNote = note == null ? "" : note.trim();
+            String fromStatus = ReservationRepository.toDbPaymentStatus(r.payment().status());
+            if (approve) {
+                reservations.savePayment(
+                        c,
+                        id,
+                        new Payment(r.payment().method(), Payment.Status.LUNAS, LocalDateTime.now().withNano(0)),
+                        cleanNote);
+                reservations.updateStatus(c, id, Reservation.Status.DIKONFIRMASI);
+                reservations.recordPaymentHistory(c, id, admin.id(), fromStatus, "PAID", cleanNote);
+            } else {
+                // Status pembayaran tetap PENDING agar pelanggan bisa memperbaiki pembayaran
+                reservations.savePayment(c, id, r.payment(), cleanNote);
+                reservations.recordPaymentHistory(c, id, admin.id(), fromStatus, "REJECTED", cleanNote);
+            }
+            return null;
         });
     }
-    public record PaymentReview(String reservationId,String adminName,boolean approved,String note,String time) {}
+
+    public record PaymentReview(
+            String reservationId, String adminName, boolean approved, String note, String time) {}
+
     public List<PaymentReview> paymentHistory(User admin) {
-        AuthService.requireAdmin(admin);return db.read(c->{
-            List<PaymentReview> rows=new ArrayList<>();
-            try(var p=c.prepareStatement("SELECT h.*,u.name FROM payment_histories h JOIN users u ON u.id=h.admin_id ORDER BY h.id DESC");var r=p.executeQuery()){
-                while(r.next())rows.add(new PaymentReview(r.getString("reservation_id"),r.getString("name"),r.getBoolean("approved"),r.getString("note"),r.getString("changed_at")));
-            }return List.copyOf(rows);
-        });
+        AuthService.requireAdmin(admin);
+        return db.read(c -> reservations.listPaymentReviews(c).stream()
+                .map(row -> new PaymentReview(
+                        row.reservationId(), row.adminName(), row.approved(), row.note(), row.time()))
+                .toList());
     }
+
     private Reservation owned(Connection c, User user, String id) throws SQLException {
         requireUser(user);
         Reservation r = reservations.find(c, id);
@@ -224,8 +293,9 @@ public final class BookingService {
 
     private void requireUser(User user) {
         if (user == null) throw new IllegalArgumentException("Silakan login terlebih dahulu.");
-        var account=db.read(c->users.findById(c,user.id()));
-        if(account==null||!account.user().active())throw new IllegalArgumentException("Akun tidak aktif.");
+        var account = db.read(c -> users.findById(c, user.id()));
+        if (account == null || !account.user().active())
+            throw new IllegalArgumentException("Akun tidak aktif.");
     }
 
     private SportField requiredField(Connection c, String id) throws SQLException {
@@ -238,6 +308,6 @@ public final class BookingService {
         return new Payment(
                 method,
                 method.paidOnBooking() ? Payment.Status.LUNAS : Payment.Status.BELUM_DIBAYAR,
-                method.paidOnBooking() ? LocalDateTime.now() : null);
+                method.paidOnBooking() ? LocalDateTime.now().withNano(0) : null);
     }
 }

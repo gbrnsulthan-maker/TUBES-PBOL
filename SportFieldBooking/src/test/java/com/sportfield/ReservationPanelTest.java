@@ -105,10 +105,11 @@ public final class ReservationPanelTest {
                     };
             PaymentMethod method =
                     status == Reservation.Status.MENUNGGU_PEMBAYARAN
-                                    || status == Reservation.Status.DIBATALKAN
-                                    || status == Reservation.Status.KEDALUWARSA
-                            ? PaymentMethod.TUNAI
-                            : PaymentMethod.TRANSFER;
+                            ? (i == 5 ? PaymentMethod.TRANSFER : PaymentMethod.TUNAI)
+                            : (status == Reservation.Status.DIBATALKAN
+                                            || status == Reservation.Status.KEDALUWARSA
+                                    ? PaymentMethod.TUNAI
+                                    : PaymentMethod.TRANSFER);
             Payment.Status paymentStatus =
                     status == Reservation.Status.MENUNGGU_PEMBAYARAN
                             ? Payment.Status.BELUM_DIBAYAR
@@ -306,10 +307,14 @@ public final class ReservationPanelTest {
         check(expectedId.equals(openedId.get()), "Bottom Detail opened a different reservation");
 
         List<String> confirmedIds = new ArrayList<>();
-        panel.setOnConfirmCash(confirmedIds::add);
+        panel.setOnConfirmPayment(confirmedIds::add);
         findFilterButton(panel, "Menunggu Pembayaran (3)").doClick();
-        table.setRowSelectionInterval(0, 0);
         JButton confirm = (JButton) field(panel, "confirmButton");
+        check(
+                "Konfirmasi Pembayaran".equals(confirm.getText()),
+                "Confirm button label should be Konfirmasi Pembayaran");
+        // Row 0: Tunai / Belum Dibayar
+        table.setRowSelectionInterval(0, 0);
         check(confirm.isEnabled(), "Eligible unpaid cash reservation could not be confirmed");
         expectedId =
                 ((List<Reservation>) field(panel, "pageRows"))
@@ -319,12 +324,31 @@ public final class ReservationPanelTest {
         check(
                 confirmedIds.size() == 1 && expectedId.equals(confirmedIds.get(0)),
                 "Cash confirmation callback received the wrong reservation");
+        // Row 1: Transfer / Belum Dibayar
+        table.setRowSelectionInterval(1, 1);
+        check(
+                "Transfer / Belum Dibayar".equals(table.getValueAt(1, 6)) && confirm.isEnabled(),
+                "Eligible unpaid transfer reservation could not be confirmed");
+        String transferId =
+                ((List<Reservation>) field(panel, "pageRows"))
+                        .get(table.convertRowIndexToModel(table.getSelectedRow()))
+                        .id();
+        confirm.doClick();
+        check(
+                confirmedIds.size() == 2 && transferId.equals(confirmedIds.get(1)),
+                "Transfer confirmation callback received the wrong reservation");
         findFilterButton(panel, "Dikonfirmasi (3)").doClick();
         table.setRowSelectionInterval(0, 0);
-        check(!confirm.isEnabled(), "Paid reservation incorrectly enabled cash confirmation");
+        check(!confirm.isEnabled(), "Paid reservation incorrectly enabled payment confirmation");
+        findFilterButton(panel, "Selesai (2)").doClick();
+        table.setRowSelectionInterval(0, 0);
+        check(!confirm.isEnabled(), "Completed reservation incorrectly enabled payment confirmation");
+        findFilterButton(panel, "Dibatalkan (2)").doClick();
+        table.setRowSelectionInterval(0, 0);
+        check(!confirm.isEnabled(), "Cancelled reservation incorrectly enabled payment confirmation");
         findFilterButton(panel, "Kedaluwarsa (2)").doClick();
         table.setRowSelectionInterval(0, 0);
-        check(!confirm.isEnabled(), "Expired reservation incorrectly enabled cash confirmation");
+        check(!confirm.isEnabled(), "Expired reservation incorrectly enabled payment confirmation");
 
         AtomicReference<Boolean> createCalled = new AtomicReference<>(false);
         panel.setOnCreateReservation(() -> createCalled.set(true));

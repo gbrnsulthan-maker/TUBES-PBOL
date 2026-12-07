@@ -4,6 +4,7 @@ import com.sportfield.model.*;
 import com.sportfield.ui.DisplayFormat;
 import com.sportfield.ui.Theme;
 import com.sportfield.ui.components.CardPanel;
+import com.sportfield.ui.components.FieldVisuals;
 import com.sportfield.ui.components.RoundedButton;
 
 import java.awt.*;
@@ -15,6 +16,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellEditor;
 
 /** Panel CRUD lapangan untuk admin. */
 public class ManageFieldPanel extends JPanel {
@@ -158,7 +160,7 @@ public class ManageFieldPanel extends JPanel {
                         // Status badge styling
                         if (col == 5 && val != null) {
                             String status = val.toString();
-                            if (status.equals("Aktif")) {
+                            if (status.equals(STATUS_TERSEDIA) || status.equals("Aktif")) {
                                 setForeground(Theme.SUCCESS);
                             } else {
                                 setForeground(Theme.TEXT_SECONDARY);
@@ -173,14 +175,21 @@ public class ManageFieldPanel extends JPanel {
 
     // ── Public API ──
 
+    public void resetTableEditing() {
+        if (table != null && table.isEditing() && table.getCellEditor() != null) {
+            table.getCellEditor().cancelCellEditing();
+        }
+    }
+
     public void setFields(List<SportField> fields) {
+        resetTableEditing();
         tableModel.setRowCount(0);
         for (SportField f : fields)
             tableModel.addRow(
                     new Object[] {
                         tableModel.getRowCount() + 1,
                         f.name(),
-                        f.type(),
+                        FieldVisuals.capitalize(f.type().name()),
                         "Rp " + DisplayFormat.money(f.hourlyRate()),
                         f.opening() + " - " + f.closing(),
                         f.active() ? STATUS_TERSEDIA : STATUS_TIDAK,
@@ -231,18 +240,19 @@ public class ManageFieldPanel extends JPanel {
     }
 
     // ── Action cell editor ──
-    private class ActionCellEditor extends DefaultCellEditor {
+    private class ActionCellEditor extends AbstractCellEditor implements TableCellEditor {
         private String fieldId;
 
-        ActionCellEditor() {
-            super(new JCheckBox());
-            setClickCountToStart(1);
+        @Override
+        public Object getCellEditorValue() {
+            return fieldId;
         }
 
         @Override
         public Component getTableCellEditorComponent(
                 JTable t, Object val, boolean sel, int row, int col) {
             fieldId = val != null ? val.toString() : "";
+            final String targetId = fieldId;
 
             JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 8));
             panel.setBackground(Theme.PRIMARY_LIGHT);
@@ -255,8 +265,10 @@ public class ManageFieldPanel extends JPanel {
                     new java.awt.event.MouseAdapter() {
                         @Override
                         public void mouseClicked(java.awt.event.MouseEvent e) {
-                            fireEditingStopped();
-                            if (onEditField != null) onEditField.accept(fieldId);
+                            fireEditingCanceled();
+                            SwingUtilities.invokeLater(() -> {
+                                if (onEditField != null) onEditField.accept(targetId);
+                            });
                         }
                     });
 
@@ -268,8 +280,10 @@ public class ManageFieldPanel extends JPanel {
                     new java.awt.event.MouseAdapter() {
                         @Override
                         public void mouseClicked(java.awt.event.MouseEvent e) {
-                            fireEditingStopped();
-                            if (onDeleteField != null) onDeleteField.accept(fieldId);
+                            fireEditingCanceled();
+                            SwingUtilities.invokeLater(() -> {
+                                if (onDeleteField != null) onDeleteField.accept(targetId);
+                            });
                         }
                     });
 

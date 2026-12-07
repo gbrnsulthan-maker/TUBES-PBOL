@@ -28,18 +28,16 @@ public final class FieldVisuals {
 
     public static Color colorFor(String type) {
         if (type == null) return Theme.PRIMARY;
-        switch (type.toLowerCase()) {
-            case "badminton":
-                return new Color(59, 130, 246);
-            case "futsal":
-                return new Color(34, 197, 94);
-            case "basketball":
-                return new Color(249, 115, 22);
-            case "tennis":
-                return new Color(139, 92, 246);
-            default:
-                return Theme.PRIMARY;
-        }
+        String key = type.trim().toLowerCase();
+        return switch (key) {
+            case "badminton", "table tennis", "squash" -> new Color(59, 130, 246);
+            case "futsal", "mini soccer", "sepak bola" -> new Color(34, 197, 94);
+            case "basketball", "volleyball", "boxing", "martial arts" -> new Color(249, 115, 22);
+            case "tennis", "padel", "archery" -> new Color(139, 92, 246);
+            case "swimming" -> new Color(14, 165, 233);
+            case "gym & fitness", "bowling" -> new Color(236, 72, 153);
+            default -> Theme.PRIMARY;
+        };
     }
 
     public static String emojiFor(String type) {
@@ -47,10 +45,23 @@ public final class FieldVisuals {
         return type.trim().toUpperCase();
     }
 
-    /** Mengubah "BADMINTON" menjadi "Badminton". */
+    /** Mengubah "BADMINTON" -> "Badminton", "MINI SOCCER" -> "Mini Soccer", "Gym & Fitness" -> "Gym & Fitness". */
     public static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return "";
-        return s.substring(0, 1).toUpperCase() + s.substring(1).toLowerCase();
+        if (s == null || s.isBlank()) return "";
+        String trimmed = s.trim();
+        String[] words = trimmed.split("\\s+");
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < words.length; i++) {
+            if (i > 0) out.append(' ');
+            String w = words[i];
+            if (w.length() == 1) {
+                out.append(w.toUpperCase());
+            } else {
+                out.append(Character.toUpperCase(w.charAt(0)))
+                        .append(w.substring(1).toLowerCase());
+            }
+        }
+        return out.toString();
     }
 
     // ── Foto ──
@@ -58,9 +69,22 @@ public final class FieldVisuals {
     public static String defaultPhotoFor(String type) {
         if (type == null) return "classpath:/images/futsal.jpg";
         return switch (type.trim().toLowerCase()) {
+            case "futsal" -> "classpath:/images/futsal.jpg";
+            case "mini soccer" -> "classpath:/images/fields/northside-mini-soccer.jpg";
+            case "sepak bola" -> "classpath:/images/fields/medan-football-center.jpg";
             case "badminton" -> "classpath:/images/badminton.jpg";
             case "basketball" -> "classpath:/images/basketball.jpg";
+            case "volleyball" -> "classpath:/images/fields/victory-volleyball-court.jpg";
             case "tennis" -> "classpath:/images/tennis.jpg";
+            case "table tennis" -> "classpath:/images/fields/medan-table-tennis-arena.jpg";
+            case "padel" -> "classpath:/images/fields/medan-padel-club.jpg";
+            case "squash" -> "classpath:/images/fields/elite-squash-arena.jpg";
+            case "swimming" -> "classpath:/images/fields/blue-wave-swimming-pool.jpg";
+            case "boxing" -> "classpath:/images/fields/medan-boxing-arena.jpg";
+            case "martial arts" -> "classpath:/images/fields/medan-martial-arts-dojo.jpg";
+            case "gym & fitness" -> "classpath:/images/fields/prime-fitness-center.jpg";
+            case "bowling" -> "classpath:/images/fields/strike-bowling-center.jpg";
+            case "archery" -> "classpath:/images/fields/medan-archery-club.jpg";
             default -> "classpath:/images/futsal.jpg";
         };
     }
@@ -136,7 +160,7 @@ public final class FieldVisuals {
      * jenis olahraga.
      */
     public static Icon thumbnail(String path, String type, int w, int h, int arc) {
-        String key = path + "|" + type + "|" + w + "x" + h + "|" + arc;
+        String key = (path == null ? "" : path) + "|" + (type == null ? "" : type) + "|" + w + "x" + h + "|" + arc;
         Icon cached = ICON_CACHE.get(key);
         if (cached != null) return cached;
 

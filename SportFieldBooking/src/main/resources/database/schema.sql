@@ -1,44 +1,116 @@
-CREATE TABLE IF NOT EXISTS app_lock (id INT PRIMARY KEY) ENGINE=InnoDB;
-INSERT IGNORE INTO app_lock VALUES (1);
+CREATE TABLE IF NOT EXISTS sports (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(80) NOT NULL UNIQUE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS users (
- id VARCHAR(64) PRIMARY KEY, name VARCHAR(200) NOT NULL, email VARCHAR(254) NOT NULL UNIQUE,
- phone VARCHAR(32) NOT NULL, password_hash VARCHAR(512) NOT NULL, role VARCHAR(16) NOT NULL,
- active BOOLEAN NOT NULL DEFAULT TRUE
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(160) NOT NULL UNIQUE,
+    phone VARCHAR(30) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role ENUM('ADMIN','CUSTOMER') NOT NULL DEFAULT 'CUSTOMER',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS categories (name VARCHAR(80) PRIMARY KEY, active BOOLEAN NOT NULL DEFAULT TRUE) ENGINE=InnoDB;
-INSERT IGNORE INTO categories(name) VALUES ('BADMINTON'),('FUTSAL'),('BASKETBALL'),('TENNIS');
+
 CREATE TABLE IF NOT EXISTS fields (
- id VARCHAR(64) PRIMARY KEY, name VARCHAR(200) NOT NULL UNIQUE, type VARCHAR(80) NOT NULL,
- hourly_rate BIGINT NOT NULL, opening VARCHAR(8) NOT NULL, closing VARCHAR(8) NOT NULL,
- active BOOLEAN NOT NULL, description TEXT NOT NULL, photo_path VARCHAR(1024) NOT NULL,
- location VARCHAR(255) NOT NULL DEFAULT '', facilities TEXT NOT NULL, surface VARCHAR(16) NOT NULL DEFAULT 'INDOOR',
- FOREIGN KEY(type) REFERENCES categories(name) ON UPDATE CASCADE,
- CHECK(hourly_rate BETWEEN 1 AND 1000000000), CHECK(opening < closing)
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    sport_id BIGINT NOT NULL,
+    description TEXT NULL,
+    location VARCHAR(255) NULL,
+    surface_type ENUM('INDOOR','OUTDOOR') NOT NULL DEFAULT 'INDOOR',
+    price_per_hour DECIMAL(12,2) NOT NULL,
+    status ENUM('ACTIVE','INACTIVE','MAINTENANCE') NOT NULL DEFAULT 'ACTIVE',
+    photo_path VARCHAR(500) NULL,
+    facilities TEXT NULL,
+    opening_time TIME NOT NULL DEFAULT '08:00:00',
+    closing_time TIME NOT NULL DEFAULT '22:00:00',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_field_sport_name (sport_id, name),
+    KEY idx_fields_status_sport (status, sport_id),
+    FOREIGN KEY (sport_id) REFERENCES sports(id)
 ) ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS reservations (
- id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(64) NOT NULL, field_id VARCHAR(64) NOT NULL,
- field_name VARCHAR(200) NOT NULL, date VARCHAR(10) NOT NULL, start_time VARCHAR(8) NOT NULL,
- end_time VARCHAR(8) NOT NULL, hourly_rate BIGINT NOT NULL, status VARCHAR(40) NOT NULL, created_at VARCHAR(40) NOT NULL,
- FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(field_id) REFERENCES fields(id),
- INDEX reservation_slots(field_id,date,start_time,end_time), INDEX reservation_owner(user_id),
- CHECK(start_time < end_time), CHECK(hourly_rate > 0)
-) ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS payments (
- reservation_id VARCHAR(64) PRIMARY KEY, method VARCHAR(16) NOT NULL, status VARCHAR(24) NOT NULL, paid_at VARCHAR(40),
- FOREIGN KEY(reservation_id) REFERENCES reservations(id)
-) ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS payment_histories (
- id BIGINT AUTO_INCREMENT PRIMARY KEY, reservation_id VARCHAR(64) NOT NULL, admin_id VARCHAR(64) NOT NULL,
- approved BOOLEAN NOT NULL, note TEXT NOT NULL, changed_at VARCHAR(40) NOT NULL,
- FOREIGN KEY(reservation_id) REFERENCES reservations(id), FOREIGN KEY(admin_id) REFERENCES users(id)
-) ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS cancellation_requests (
- reservation_id VARCHAR(64) PRIMARY KEY, previous_status VARCHAR(40) NOT NULL, status VARCHAR(24) NOT NULL,
- requested_at VARCHAR(40) NOT NULL, reviewed_at VARCHAR(40), admin_id VARCHAR(64),
- FOREIGN KEY(reservation_id) REFERENCES reservations(id)
-) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS field_schedules (
- field_id VARCHAR(64) NOT NULL, weekday INT NOT NULL, opening VARCHAR(8) NOT NULL, closing VARCHAR(8) NOT NULL,
- closed BOOLEAN NOT NULL DEFAULT FALSE, PRIMARY KEY(field_id,weekday),
- FOREIGN KEY(field_id) REFERENCES fields(id), CHECK(weekday BETWEEN 1 AND 7), CHECK(opening < closing)
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    field_id BIGINT NOT NULL,
+    schedule_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    status ENUM('AVAILABLE','BOOKED','BLOCKED','CLOSED') NOT NULL DEFAULT 'AVAILABLE',
+    UNIQUE KEY uq_field_schedule (field_id, schedule_date, start_time),
+    FOREIGN KEY (field_id) REFERENCES fields(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS reservations (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    booking_code VARCHAR(40) NOT NULL UNIQUE,
+    booking_date DATE NOT NULL,
+    duration_hours INT NOT NULL DEFAULT 1,
+    start_time TIME NULL,
+    end_time TIME NULL,
+    total_amount DECIMAL(12,2) NOT NULL,
+    status ENUM('PENDING_PAYMENT','WAITING_VERIFICATION','CONFIRMED','COMPLETED','CANCELLATION_REQUESTED','CANCELLED','EXPIRED') NOT NULL DEFAULT 'PENDING_PAYMENT',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_reservations_user_date (user_id, booking_date),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS reservation_schedules (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    reservation_id BIGINT NOT NULL,
+    schedule_id BIGINT NOT NULL,
+    FOREIGN KEY (reservation_id) REFERENCES reservations(id) ON DELETE CASCADE,
+    CONSTRAINT fk_reservation_schedules_schedule
+        FOREIGN KEY (schedule_id) REFERENCES field_schedules(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS payments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    reservation_id BIGINT NOT NULL UNIQUE,
+    amount DECIMAL(12,2) NOT NULL,
+    method ENUM('QRIS','BANK_TRANSFER','CASH') DEFAULT NULL,
+    proof_path VARCHAR(500) NULL,
+    status ENUM('PENDING','WAITING_VERIFICATION','PAID','REJECTED','REFUNDED') NOT NULL DEFAULT 'PENDING',
+    admin_note TEXT NULL,
+    submitted_at DATETIME NULL,
+    verified_at DATETIME NULL,
+    FOREIGN KEY (reservation_id) REFERENCES reservations(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS payment_histories (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    payment_id BIGINT NOT NULL,
+    admin_id BIGINT NULL,
+    from_status VARCHAR(40) NULL,
+    to_status VARCHAR(40) NOT NULL,
+    note TEXT NULL,
+    changed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE CASCADE,
+    FOREIGN KEY (admin_id) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS cancellation_requests (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    reservation_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    admin_id BIGINT NULL,
+    reason VARCHAR(500) NULL,
+    status ENUM('REQUESTED','APPROVED','REJECTED') NOT NULL DEFAULT 'REQUESTED',
+    requested_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    processed_at DATETIME NULL,
+    FOREIGN KEY (reservation_id) REFERENCES reservations(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (admin_id) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO sports(name, is_active) VALUES
+    ('Futsal', TRUE),
+    ('Badminton', TRUE),
+    ('Basketball', TRUE),
+    ('Tennis', TRUE);
